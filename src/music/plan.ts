@@ -12,15 +12,17 @@ import { seeded } from '../video/random';
 import { CUES } from '../video/shinobi/cues';
 import { climbFrame, dashFrame, dashLanterns, DASH_LEAP, NAMED, OPENING, stampedMissions, villageWakes } from '../video/shinobi/timing';
 import { sceneStart } from '../video/timeline';
-import type { Word } from './voices';
 
 export type ChordName = 'Em' | 'G' | 'D' | 'C';
 
 /** Everything is timed in seconds from the start. `pan` runs from -1 to 1. */
 export type Sound = { at: number; level: number; pan?: number } & (
-  | { kind: 'shout'; word: Word; crowd: number; lift?: number }
+  /** A village's figure. `lift` moves it up the scale, `rich` doubles it an octave above. */
+  | { kind: 'flourish'; motif: VillageId; lift?: number; rich?: boolean }
+  /** The hand drum, raised by `lift` semitones. */
+  | { kind: 'hand'; lift?: number }
   | { kind: 'don'; size?: number }
-  | { kind: 'clash' | 'tap' }
+  | { kind: 'clash' | 'tap' | 'clapper' | 'sparkle' }
   | { kind: 'whoosh'; length: number }
   | { kind: 'string' | 'bell'; note: number }
   | { kind: 'ohh'; chord: ChordName; length: number }
@@ -46,7 +48,7 @@ export type MusicPlan = {
   /** Which of the grooves and string riffs is played. */
   groove: number;
   riff: number;
-  /** 0 a deep crew, 1 a bright one. */
+  /** 0 a low, slack hand drum, 1 a high, tight one. */
   bright: number;
   sections: Section[];
   sounds: Sound[];
@@ -62,9 +64,8 @@ const seconds = (frame: number) => frame / FPS;
 /** Frames in a beat at 180 beats a minute: every scene of both videos starts on one. */
 const BEAT = BATTLE_BEAT;
 
-/** Each village has its own key and its own call. */
+/** Each village has its own key. */
 const KEYS: Record<VillageId, number> = { leaf: 0, sand: 2, mist: -2, cloud: 1, stone: -3 };
-const CALLS: Record<VillageId, Word> = { leaf: 'haiya', sand: 'seiya', mist: 'hoyo', cloud: 'yaha', stone: 'dosa' };
 
 const [G4, A4, B4, D5, E5, FS5, G5, A5, B5, C6, D6] = [67, 69, 71, 74, 76, 78, 79, 81, 83, 84, 86];
 
@@ -94,27 +95,27 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
   const profile = shinobiProfile(stats);
   const { monthly, longestStreak } = stats.derived;
   const seed = stats.login.toLowerCase();
-  const call = CALLS[profile.home];
+  const motif = profile.home;
   const rank = RANKS.findIndex(({ id }) => id === profile.rank);
-  // More people shout for a higher rank.
-  const crowd = 3 + rank;
+  // The higher ranks hear their figure in octaves.
+  const rich = rank >= 3;
   const sounds: Sound[] = [];
   const add = (frame: number, sound: Record<string, unknown>) => sounds.push({ at: seconds(frame), ...sound } as Sound);
   const open = CUES.scrollOpen;
 
-  // The leap from the roof, the scroll, and the crew calling the journey in.
-  add(OPENING.leap, { kind: 'shout', word: 'hup', level: 0.8, crowd: 2, lift: 3 });
+  // The leap from the roof, the scroll, and clappers to start the show.
+  add(OPENING.leap, { kind: 'hand', level: 0.8, lift: 3 });
   add(OPENING.leap, { kind: 'whoosh', level: 0.8, length: 0.6, pan: -0.4 });
   add(open, { kind: 'don', level: 1 });
   add(open, { kind: 'gong', level: 0.4, note: 40 });
-  add(open, { kind: 'shout', word: call, level: 1, crowd });
+  add(open, { kind: 'flourish', motif, level: 1, rich });
   add(OPENING.year, { kind: 'don', level: 0.85 });
-  add(OPENING.year, { kind: 'shout', word: 'ha', level: 0.65, crowd: 3 });
+  add(OPENING.year, { kind: 'clapper', level: 0.8 });
   add(OPENING.seal, { kind: 'don', level: 0.8 });
   add(OPENING.seal, { kind: 'tap', level: 1 });
-  for (const beat of [8, 10]) add(beat * BEAT, { kind: 'shout', word: call, level: 0.7, crowd, pan: beat === 8 ? -0.3 : 0.3 });
+  for (const beat of [8, 10]) add(beat * BEAT, { kind: 'hand', level: 0.7, lift: beat - 8, pan: beat === 8 ? -0.3 : 0.3 });
 
-  // The climb: a string and a bell for each month, higher for a busier one, and "oh! oh!" at the top.
+  // The climb: a string and a bell for each month, higher for a busier one, with the hand drum climbing alongside.
   const busiest = Math.max(...monthly, 1);
   monthly.forEach((count, month) => {
     if (count === 0) return;
@@ -125,21 +126,22 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
     add(frame, { kind: 'bell', level: 0.3 + 0.5 * level, note, pan: 0.4 });
   });
   const summit = climbFrame(1);
-  for (const beat of [20, 22, 24, 26]) add(beat * BEAT, { kind: 'shout', word: 'oh', level: 0.55, crowd: crowd + 1, pan: beat % 4 === 0 ? -0.35 : 0.35 });
+  for (const beat of [20, 22, 24, 26]) add(beat * BEAT, { kind: 'hand', level: 0.6, lift: (beat - 20) / 2, pan: beat % 4 === 0 ? -0.35 : 0.35 });
   add(summit, { kind: 'don', level: 0.95 });
-  add(summit, { kind: 'shout', word: call, level: 0.85, crowd });
+  add(summit, { kind: 'flourish', motif, level: 0.9, rich });
 
-  // A drum, a bell and a shout for each village that lights up; the whole crew for home.
+  // A drum, a bell and a clap for each village that lights up; its own figure and the choir for home.
   const map = sceneStart('villages');
   [...villageWakes(profile)].forEach(([id, wake], i) => {
     const home = id === profile.home;
     add(map + wake, { kind: 'don', level: home ? 1 : 0.7 });
     add(map + wake, { kind: 'bell', level: home ? 1 : 0.7, note: [71, 74, 76, 79, 83][i], pan: home ? 0 : i % 2 === 0 ? -0.5 : 0.5 });
-    add(map + wake, { kind: 'shout', word: home ? call : 'ha', level: home ? 0.95 : 0.5, crowd: home ? crowd + 1 : 2, lift: i });
-    if (home) add(map + wake, { kind: 'ohh', level: 1, chord: 'C', length: 1.6 });
+    if (!home) return add(map + wake, { kind: 'clapper', level: 0.65 });
+    add(map + wake, { kind: 'flourish', motif, level: 1, rich });
+    add(map + wake, { kind: 'ohh', level: 1, chord: 'C', length: 1.6 });
   });
 
-  // Each stamp is a blow, harder for a better grade; an S gets the whole crew.
+  // Each stamp is a blow, harder for a better grade; an S gets the figure too.
   const missions = stampedMissions(stats.repos);
   for (const cue of CUES.missionStamps) {
     const mission = missions.find(({ stamp }) => stamp === cue);
@@ -148,18 +150,18 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
     add(cue, { kind: 'don', level });
     if (!grade) continue;
     add(cue, { kind: 'tap', level });
-    add(cue, { kind: 'shout', word: grade === 'S' ? call : 'ha', level: 0.45 + 0.5 * level, crowd: grade === 'S' ? crowd + 1 : 3 });
+    add(cue, grade === 'S' ? { kind: 'flourish', motif, level: 0.95, rich } : { kind: 'clapper', level: 0.45 + 0.5 * level });
     [74, 79, 83, 86, 91].slice(0, { D: 1, C: 1, B: 2, A: 3, S: 5 }[grade]).forEach((note, k) => add(cue + k * 1.3, { kind: 'bell', level: 0.4 + 0.4 * level, note, pan: k * 0.2 - 0.4 }));
   }
 
-  // The dash: a tap for every day of the streak, and the call again and again, faster and faster.
+  // The dash: a tap for every day of the streak, and the hand drum after them, faster and higher.
   dashLanterns(longestStreak.length).forEach((share, i, all) => {
     const near = i / Math.max(all.length - 1, 1);
     add(dashFrame(share), { kind: 'tap', level: 0.5 + 0.5 * near, pan: i % 2 === 0 ? -0.55 : 0.55 });
   });
-  const calls = Math.min(2 + Math.floor(longestStreak.length / 6), 6);
-  [0.5, 2, 3.25, 4.25, 5, 5.6].slice(0, calls).forEach((beat, i) => add(CUES.dashStart + beat * BEAT, { kind: 'shout', word: i > 3 ? 'ha' : call, level: 0.6 + 0.07 * i, crowd, lift: i, pan: i % 2 === 0 ? -0.35 : 0.35 }));
-  add(CUES.breath - DASH_LEAP, { kind: 'shout', word: 'hup', level: 0.9, crowd: 2, lift: 5 });
+  const beats = Math.min(2 + Math.floor(longestStreak.length / 6), 6);
+  [0.5, 2, 3.25, 4.25, 5, 5.6].slice(0, beats).forEach((beat, i) => add(CUES.dashStart + beat * BEAT, { kind: 'hand', level: 0.6 + 0.07 * i, lift: i, pan: i % 2 === 0 ? -0.35 : 0.35 }));
+  add(CUES.breath - DASH_LEAP, { kind: 'hand', level: 0.95, lift: 7 });
   add(CUES.breath - DASH_LEAP, { kind: 'whoosh', level: 1, length: 0.45 });
 
   // The release.
@@ -168,18 +170,18 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
   add(release, { kind: 'don', level: 0.9, size: 1.5, pan: 0.4 });
   add(release, { kind: 'gong', level: 0.6, note: 40 });
   add(release, { kind: 'element', level: 1, village: profile.home });
-  add(release, { kind: 'shout', word: 'haaa', level: 1, crowd: crowd + 2 });
+  add(release, { kind: 'sparkle', level: 0.9 });
   add(release, { kind: 'ohh', level: 1.1, chord: 'Em', length: 1.5 });
   add(release + NAMED.move, { kind: 'don', level: 0.9 });
   add(release + NAMED.best, { kind: 'don', level: 0.8 });
-  add(release + NAMED.best, { kind: 'shout', word: call, level: 0.8, crowd });
+  add(release + NAMED.best, { kind: 'flourish', motif, level: 0.85, rich });
 
   // A jump for each rank earned, each one higher; the rungs still locked are only tapped.
   const ladder = [62, 66, 69, 74, 78, 81, 86];
   CUES.rankClimb.forEach((cue, i) => {
     if (i > rank) return add(cue, { kind: 'tap', level: 0.4 });
     const pan = i % 2 === 0 ? -0.3 : 0.3;
-    add(cue, { kind: 'shout', word: 'hup', level: 0.55 + 0.05 * i, crowd: 1 + Math.floor(i / 3), lift: i * 1.2, pan });
+    add(cue, { kind: 'hand', level: 0.65 + 0.05 * i, lift: i * 2, pan });
     add(cue, { kind: 'string', level: 0.7 + 0.04 * i, note: ladder[i], pan });
     add(cue, { kind: 'bell', level: 0.5, note: ladder[i] + 12, pan });
     add(cue, { kind: 'don', level: 0.4 + 0.06 * i, size: 1.6 });
@@ -188,7 +190,7 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
   add(stamp, { kind: 'don', level: 1, size: 0.8 });
   add(stamp, { kind: 'don', level: 0.8, size: 1.5, pan: -0.4 });
   add(stamp, { kind: 'gong', level: 0.8, note: 43 });
-  add(stamp, { kind: 'shout', word: call, level: 1, crowd: crowd + 2, lift: 2 });
+  add(stamp, { kind: 'flourish', motif, level: 1, lift: 1, rich: true });
   add(stamp, { kind: 'ohh', level: 1.1, chord: 'G', length: 2 });
   [79, 83, 86, 91].slice(0, 1 + Math.ceil(rank / 2)).forEach((note, i) => add(stamp + 4 + i * 4, { kind: 'bell', level: 0.7, note, pan: 0.4 - i * 0.25 }));
 
@@ -212,13 +214,13 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
   };
 }
 
-/** The duel: a clash or a cry for every blow of the year. */
+/** The duel: blades, drums and clappers for every blow of the year. */
 export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: Record<Side, string>; fighters: Record<Side, FighterId> }): MusicPlan {
   const seed = `${names.a}/${names.b}/${fighters.a}/${fighters.b}`.toLowerCase();
   const village = { a: FIGHTERS[fighters.a].village, b: FIGHTERS[fighters.b].village };
-  // Fighters of the same element still answer each other with different calls.
-  const other: Word = CALLS[village.a] === 'haiya' ? 'seiya' : 'haiya';
-  const call: Record<Side, Word> = { a: CALLS[village.a], b: village.a === village.b ? other : CALLS[village.b] };
+  // Fighters of the same element still have a figure each.
+  const other: VillageId = village.a === 'leaf' ? 'sand' : 'leaf';
+  const motif: Record<Side, VillageId> = { a: village.a, b: village.a === village.b ? other : village.b };
   const side = { a: -0.45, b: 0.45 };
   const lift = { a: 0, b: 3 };
   const champion = duel.winner ?? 'a';
@@ -228,13 +230,14 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
   for (const [who, frame] of [['a', INTRO.landA], ['b', INTRO.landB]] as const) {
     add(frame - 8, { kind: 'whoosh', level: 0.9, length: 0.4, pan: side[who] });
     add(frame, { kind: 'don', level: 0.95, pan: side[who] * 0.5 });
-    add(frame, { kind: 'shout', word: call[who], level: 0.95, crowd: 3, lift: lift[who], pan: side[who] });
+    add(frame, { kind: 'flourish', motif: motif[who], level: 0.95, pan: side[who] });
   }
   add(INTRO.versus, { kind: 'don', level: 1, size: 0.8 });
   add(INTRO.versus, { kind: 'gong', level: 0.6, note: 40 });
   add(INTRO.versus, { kind: 'clash', level: 0.9 });
   add(INTRO.versus, { kind: 'ohh', level: 1, chord: 'D', length: 1.3 });
-  for (const beat of [8, 9.5, 11]) add(beat * BEAT, { kind: 'shout', word: 'oh', level: 0.6, crowd: 6 });
+  // Clappers, closer and closer together: the fight is about to start.
+  [8, 9, 9.75, 10.25, 10.625, 11, 11.25, 11.5].forEach((beat, i) => add(beat * BEAT, { kind: 'clapper', level: 0.6 + 0.05 * i, pan: i % 2 === 0 ? -0.2 : 0.2 }));
 
   for (const { frame, kind, by } of allBlows(duel)) {
     const pan = by ? side[by] : 0;
@@ -247,7 +250,7 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
     const big = kind === 'ultimate';
     add(frame - 7, { kind: 'whoosh', level: big ? 1 : 0.7, length: 0.36, pan });
     add(frame, { kind: 'don', level: big ? 1 : 0.85 });
-    add(frame, { kind: 'shout', word: big ? call[winner] : 'ha', level: big ? 0.9 : 0.7, crowd: big ? 4 : 2, lift: lift[winner], pan });
+    add(frame, big ? { kind: 'flourish', motif: motif[winner], level: 0.95, pan } : { kind: 'clapper', level: 0.8, pan });
     if (big) {
       add(frame, { kind: 'don', level: 0.8, size: 1.5, pan: -pan });
       add(frame, { kind: 'clash', level: 0.6, pan });
@@ -255,20 +258,20 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
     }
   }
 
-  // Both charge, calling over each other, and then nothing.
+  // Both charge, drum answering drum, and then nothing.
   [0.25, 1, 1.75, 2.35, 2.9, 3.3].forEach((beat, i) => {
     const who = i % 2 === 0 ? 'a' : 'b';
-    add(FINALE.from + beat * BEAT, { kind: 'shout', word: i < 2 ? call[who] : 'ha', level: 0.65 + 0.05 * i, crowd: 3, lift: lift[who] + i, pan: side[who] });
+    add(FINALE.from + beat * BEAT, { kind: 'hand', level: 0.7 + 0.05 * i, lift: lift[who] + i, pan: side[who] });
   });
   add(FINALE.breath - 6, { kind: 'whoosh', level: 1, length: 0.4 });
   add(FINALE.release, { kind: 'don', level: 1, size: 0.8 });
   add(FINALE.release, { kind: 'don', level: 0.9, size: 1.5, pan: 0.4 });
   add(FINALE.release, { kind: 'gong', level: 0.6, note: 40 });
   add(FINALE.release, { kind: 'element', level: 1, village: village[champion] });
-  add(FINALE.release, { kind: 'shout', word: 'haaa', level: 1, crowd: 7, lift: lift[champion] });
+  add(FINALE.release, { kind: 'sparkle', level: 0.9 });
   add(FINALE.release, { kind: 'ohh', level: 1.1, chord: 'Em', length: 1.6 });
   add(FINALE.name, { kind: 'don', level: 0.9 });
-  for (const beat of [69, 71, 73]) add(beat * BEAT, { kind: 'shout', word: 'oh', level: 0.6, crowd: 6 });
+  for (const beat of [69, 71, 73]) add(beat * BEAT, { kind: 'hand', level: 0.65, lift: beat - 69 });
 
   add(RESULT.from, { kind: 'don', level: 0.7 });
   for (let row = 0; row < 5; row++) {
@@ -276,12 +279,12 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
     add(RESULT.rows + row * RESULT.rowGap, { kind: 'string', level: 0.75, note: [62, 66, 69, 74, 78][row], pan: 0.2 });
   }
   add(RESULT.winner, { kind: 'don', level: 1 });
-  add(RESULT.winner, { kind: 'shout', word: call[champion], level: 0.95, crowd: 6, lift: lift[champion] });
+  add(RESULT.winner, { kind: 'flourish', motif: motif[champion], level: 1, rich: true });
   const home = 84 * BEAT;
   add(home, { kind: 'don', level: 1, size: 0.8 });
   add(home, { kind: 'gong', level: 0.8, note: 43 });
   add(home, { kind: 'ohh', level: 1.1, chord: 'G', length: 1.8 });
-  add(home, { kind: 'shout', word: call[champion], level: 0.8, crowd: 7, lift: 2 });
+  add(home, { kind: 'flourish', motif: motif[champion], level: 0.9, lift: 1, rich: true });
 
   return {
     seed,

@@ -5,9 +5,9 @@
 import { DURATION_IN_FRAMES, FPS } from '../lib/formats';
 import { seeded } from '../video/random';
 import { Biquad, curve, limit, Mixer, SAMPLE_RATE, smooth } from './dsp';
-import { bambooFlute, bass, bell, choir, clash, don, ELEMENTS, gong, inhale, koto, pad, shamisen, shime, tap, whoosh, type FluteNote } from './instruments';
+import { bambooFlute, bass, bell, choir, clapper, clash, don, ELEMENTS, gong, handDrum, inhale, koto, pad, shamisen, shime, tap, whoosh, type FluteNote } from './instruments';
+import type { VillageId } from '../lib/shinobi/villages';
 import type { ChordName, MusicPlan, Section, Sound } from './plan';
-import { shout } from './voices';
 
 export type Track = { sampleRate: number; left: Float32Array; right: Float32Array };
 
@@ -41,19 +41,22 @@ const RIPPLES = [
   [2, 4, 3, 5, 4, 5],
 ];
 
+/** The tune's own five notes, E G A B D, over two octaves and a bit. */
+const SCALE = [64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91, 93] as const;
+/** Each village's figure, as steps of the scale. All of them end higher than they began. */
+const MOTIFS: Record<VillageId, readonly number[]> = { leaf: [3, 5, 8], sand: [5, 4, 7], mist: [4, 6, 8], cloud: [6, 7, 9], stone: [2, 5, 7] };
+
 /** Average level aimed for, as RMS above 100 Hz, and the ceiling: AAC can overshoot by a decibel or so. */
 const TARGET_RMS = 0.175;
 const CEILING = 0.8;
 
 const FADERS = {
   flute: 0.42, octave: 0.13, koto: 0.26, shamisen: 0.3, pad: 0.1, bass: 0.26, don: 0.62, shime: 0.19, ka: 0.17,
-  tap: 0.24, clash: 0.3, whoosh: 0.42, bell: 0.13, choir: 0.5, shout: 2.2, element: 0.42, gong: 0.3,
+  tap: 0.24, clash: 0.3, whoosh: 0.42, bell: 0.13, choir: 0.5, clapper: 0.72, hand: 0.58, element: 0.42, gong: 0.3,
 };
 
 class Band {
   readonly mix = new Mixer(LENGTH);
-  /** The crew's voices, kept apart so that the band can step back for them. */
-  readonly voices = new Mixer(LENGTH);
   readonly random: () => number;
   private readonly takes = new Map<string, Float32Array>();
   private count = 0;
@@ -87,9 +90,9 @@ class Band {
     this.mix.add(this.take('tap', level, tap, 4), { at, pan, gain: fader, room: 0.3 });
   }
 
-  string(at: number, note: number, level: number, pan: number, length = 1.1): void {
+  string(at: number, note: number, level: number, pan: number, length = 1.1, gain = 1): void {
     const pitch = note + this.plan.key;
-    this.mix.add(this.take(`koto${pitch}/${length}`, level, (v, seed) => koto(pitch, length, v, seed), 2), { at, pan, gain: FADERS.koto, room: 0.32 });
+    this.mix.add(this.take(`koto${pitch}/${length}`, level, (v, seed) => koto(pitch, length, v, seed), 2), { at, pan, gain: FADERS.koto * gain, room: 0.32 });
   }
 
   shamisen(at: number, note: number, level: number, pan: number): void {
@@ -124,21 +127,36 @@ class Band {
     this.mix.add(bambooFlute(low, LENGTH, `${this.plan.seed}/low`), { at: 0.01, pan: -0.35, gain: FADERS.octave, room: 0.5 });
   }
 
+  /** A village's own figure, thrown off by koto and bells: three quick notes, the last left to ring. */
+  flourish(at: number, motif: VillageId, level: number, pan: number, lift = 0, rich = false): void {
+    MOTIFS[motif].forEach((step, i, all) => {
+      const last = i === all.length - 1;
+      const note = SCALE[step + lift];
+      const time = at + i * STEP;
+      this.string(time, note, level * (last ? 1 : 0.8), pan, last ? 1.6 : 0.8, 1.4);
+      if (rich) this.string(time, note + 12, level * 0.6, -pan, 1.1);
+      this.mix.add(bell(note + 12 + this.plan.key, last ? 1.8 : 0.7, level * (last ? 1 : 0.55)), { at: time, pan: pan * 0.6, gain: FADERS.bell * 1.5, room: 0.5 });
+    });
+  }
+
   /** Plays one of the things that happen on screen. */
   play(sound: Sound): void {
     const { at, level, pan = 0 } = sound;
-    const { key, bright, seed } = this.plan;
-    const place = (made: Float32Array, gain: number, room: number) => this.mix.add(made, { at, pan, gain, room });
+    const { key, bright } = this.plan;
+    const place = (made: Float32Array, gain: number, room: number, later = 0, side = pan) => this.mix.add(made, { at: at + later, pan: side, gain, room });
     switch (sound.kind) {
-      case 'shout': {
-        const { word, crowd, lift = 0 } = sound;
-        const take = this.count++ % 2;
-        const id = `shout/${word}/${crowd}/${lift}/${take}`;
-        let made = this.takes.get(id);
-        if (!made) this.takes.set(id, (made = shout({ word, level: 1, crowd, bright, lift, seed: `${seed}/${id}` })));
-        this.voices.add(made, { at, pan, gain: FADERS.shout * level, room: 0.3 });
-        return;
+      case 'clapper':
+        return place(this.take('clapper', level, clapper, 4), FADERS.clapper, 0.4);
+      case 'hand': {
+        // Everybody's drum is laced a little tighter or looser.
+        const note = 55 + Math.round(bright * 6) + (sound.lift ?? 0);
+        return place(this.take(`hand${note}`, level, (v, own) => handDrum(note, v, own), 2), FADERS.hand, 0.3);
       }
+      case 'flourish':
+        return this.flourish(at, sound.motif, level, pan, sound.lift, sound.rich);
+      case 'sparkle':
+        for (let i = 0; i < 9; i++) place(bell(SCALE[SCALE.length - 1 - i] + key, 1.5, level * (1 - i * 0.07)), FADERS.bell, 0.6, i * 0.055, i % 2 === 0 ? -0.6 : 0.6);
+        return;
       case 'don':
         return this.don(at, level, sound.size, pan);
       case 'tap':
@@ -242,16 +260,6 @@ function playSection(band: Band, section: Section, until: number): void {
   }
 }
 
-/** Lays the voices over the band, which dips under each shout and comes straight back. */
-function mixVoices({ mix, voices, plan }: Band): void {
-  const dips = plan.sounds.flatMap((sound) => (sound.kind === 'shout' ? [{ at: sound.at, length: sound.word === 'hup' ? 0.13 : sound.word === 'haaa' ? 0.9 : 0.34, depth: 0.42 * Math.min(1, sound.level + 0.15) }] : []));
-  const under = (t: number) => dips.reduce((gain, { at, length, depth }) => Math.min(gain, 1 - depth * smooth((t - at + 0.02) / 0.03) * smooth((at + length + 0.12 - t) / 0.12)), 1);
-  // Worked out every few milliseconds and joined up: there are far more samples than dips.
-  const points: [number, number][] = Array.from({ length: Math.ceil(LENGTH / 0.005) + 1 }, (_, i) => [i * 0.005, under(i * 0.005)]);
-  mix.scale(curve(points));
-  mix.pour(voices, () => 1);
-}
-
 /** Evens out loudness between people, shapes the held breath and the big hits, and fades to silence. */
 function master({ left, right }: Mixer, { breath, hits, home }: MusicPlan): void {
   const points: [number, number][] = [[0, 0.92], [4, 1]];
@@ -299,7 +307,6 @@ function* composing(plan: MusicPlan): Generator<void, Track> {
     if (i % 8 === 7) yield;
   }
   yield;
-  mixVoices(band);
   band.mix.addReverb(1.9);
   yield;
   master(band.mix, plan);

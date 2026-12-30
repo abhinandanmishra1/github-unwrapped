@@ -35,6 +35,7 @@ export function PreviewStudio({ stats, years, siteUrl }: { stats: UnwrappedStats
       title={`${name}’s ${year} in code`}
       year={year}
       years={years}
+      logins={[login]}
       onYear={(next) => router.push(profilePath(login, { year: next, sample }))}
       sampleNote={sample ? `Sample data: these numbers are made up, not @${login}’s.` : null}
       order={order}

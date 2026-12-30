@@ -12,7 +12,7 @@ import { firstOf } from '../server/query';
 const SCENES = [
   'A scroll opens on your name',
   'A year of training, one lantern a day',
-  'Your languages, as hidden villages',
+  'Your languages, each in a land of its own',
   'Your repos, as completed missions',
   'Your biggest day, as a technique',
   'The rank you have earned',
@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           </picture>
           <div className="page">
             <h1>What rank has your code earned?</h1>
-            <p className="lead">Your year on GitHub becomes a 30-second ninja film, with a rank, a home village and music made from your own days.</p>
+            <p className="lead">Your year on GitHub becomes a 30-second ninja film, with a rank, your top languages and music made from your own days.</p>
             <YearForm years={years()} defaultYear={defaultYear} />
           </div>
         </section>
@@ -53,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           <Showreel name="year" label="A year as a film, on sample data" />
           <div>
             <h2>Thirty seconds, six scenes</h2>
-            <p className="lead">No two are the same. The path, the villages, the technique and every drum hit come from one person’s commits.</p>
+            <p className="lead">No two are the same. The path, the languages, the technique and every drum hit come from one person’s commits.</p>
             <ol className="scenes">
               {SCENES.map((text, i) => (
                 <li key={text}>

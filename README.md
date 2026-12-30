@@ -9,7 +9,7 @@ What rank has your code earned? Enter a GitHub username and its year becomes a 3
 ![Five moments of a year](docs/media/year.jpg)
 
 - A lantern for every day, brighter when you did more.
-- Languages decide your home village, and the village decides which technique your biggest day unleashes.
+- Every top language has a land of its own on the map, and your main one decides which technique your biggest day unleashes.
 - Repos are missions, graded by commits.
 - A rank at the end, from Academy Student to Kage and beyond.
 - The page also tells you which Naruto character you code like, and which number gave you away.
@@ -32,7 +32,7 @@ The year is settled the same way, with both techniques let loose at once and a s
 
 ## The music
 
-Every film has its own, synthesized from scratch at 180 beats a minute: flute, shamisen, taiko and crew calls. Each jump, stamp, clash and blow on screen is a hit in the score, so no two people hear the same track. Turn it off to add a song from Instagram's library instead.
+Every film has its own, synthesized from scratch at 180 beats a minute: flute, shamisen, koto, taiko, hand drum and wooden clappers. Each jump, stamp, clash and blow on screen is a hit in the score, so no two people hear the same track. Turn it off to add a song from Instagram's library instead.
 
 ## Run it
 
@@ -81,6 +81,8 @@ The videos land in `out/`. The command does not read `.env.local`, so set `GITHU
 
 Private contributions are counted only if you have turned them on: on GitHub, open Settings, then Public profile, and under "Contributions & activity" turn on "Include private contributions on my profile". Only their number is used. Private repos are never named.
 
+Daily counts come from the calendar on the public profile page, because GitHub's API leaves out private work that your token cannot read, such as an organization's behind single sign-on. If that page cannot be read, the API's lower numbers are used and the server log says so.
+
 ## Ranks
 
 Your power score is your contributions, plus 2 for each active day, 5 for each day of your longest streak, 3 for each pull request and review, 20 for each language, and half a point for each star on your own repos (up to 1,000 stars).
@@ -128,6 +130,6 @@ npx tsx scripts/site-art/fighters.tsx  # redraw the fighters' portraits
 
 ## Notices
 
-- Unofficial fan-made theme. Not affiliated with or endorsed by the Naruto rights holders. All art and music is original; village, rank and character names appear as text only.
+- Unofficial fan-made theme. Not affiliated with or endorsed by the Naruto rights holders. All art and music is original; rank and character names appear as text only.
 - Not made by or affiliated with GitHub.
 - The videos are made with [Remotion](https://www.remotion.dev/), which is free for individuals and companies of up to three people. Larger companies need a [Remotion license](https://www.remotion.dev/license).

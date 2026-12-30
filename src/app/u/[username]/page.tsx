@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Notice } from '../../../components/Notice';
 import { PreviewStudio } from '../../../components/PreviewStudio';
 import { normalizeUsername } from '../../../lib/github/normalize';
-import { parseYear, years } from '../../../lib/params';
+import { parseYear, years, yearsFor } from '../../../lib/params';
 import { profilePath } from '../../../lib/share';
 import type { UnwrappedStats } from '../../../lib/stats/types';
 import { BAD_USERNAME, firstOf, PROBLEM_TITLES, safeDecode } from '../../../server/query';
@@ -55,7 +55,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function Page(props: Props) {
   const found = await lookUp(props);
   if (found.ok) {
-    return <PreviewStudio key={`${found.stats.login}:${found.stats.year}`} stats={found.stats} years={years()} siteUrl={siteUrl()} />;
+    return <PreviewStudio key={`${found.stats.login}:${found.stats.year}`} stats={found.stats} years={yearsFor([found.stats], found.stats.year)} siteUrl={siteUrl()} />;
   }
   const { code, error, login, year } = found;
   const retry = login && (code === 'rate_limited' || code === 'github_error');

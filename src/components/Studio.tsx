@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { FORMATS, isFormatId, type FormatId } from '../lib/formats';
 import type { Order } from '../lib/order';
 import { recall, remember } from './memory';
+import { warmYear } from './lookup';
 import { ShareButtons } from './ShareButtons';
 import { isBusy, isReady, progressText, save, useRenders } from './useRenders';
 import { World } from './World';
@@ -18,6 +19,8 @@ type StudioProps = {
   year: number;
   years: number[];
   onYear: (year: number) => void;
+  /** Whose years to have ready before they are picked. */
+  logins: string[];
   /** Said when the numbers are made up. */
   sampleNote: string | null;
   order: Order;
@@ -32,7 +35,7 @@ type StudioProps = {
 };
 
 /** A video with its sizes, downloads and share buttons: the page for one person or for a battle. */
-export function Studio({ home, title, year, years, onYear, sampleNote, order, sound, caption, siteUrl, screen, controls, children }: StudioProps) {
+export function Studio({ home, title, year, years, onYear, logins, sampleNote, order, sound, caption, siteUrl, screen, controls, children }: StudioProps) {
   const [format, setFormat] = useState<FormatId>('story');
   const [all, setAll] = useState(false);
   const [origin, setOrigin] = useState(siteUrl ?? '');
@@ -41,6 +44,19 @@ export function Studio({ home, title, year, years, onYear, sampleNote, order, so
     const { format: last } = recall();
     if (last && isFormatId(last)) setFormat(last);
   }, [siteUrl]);
+
+  // The picker answers at once, while the other year is still being read.
+  const [asked, setAsked] = useState(year);
+  const [leaving, startLeaving] = useTransition();
+  const pickYear = (next: number) => {
+    setAsked(next);
+    startLeaving(() => onYear(next));
+  };
+  const warmUp = () => {
+    if (sampleNote) return;
+    const at = years.indexOf(year);
+    for (const near of [years[at - 1], years[at + 1]]) if (near) for (const login of logins) warmYear(login, near);
+  };
 
   const { get, start } = useRenders(order);
   const render = get(format);
@@ -71,7 +87,7 @@ export function Studio({ home, title, year, years, onYear, sampleNote, order, so
         </Link>
       }
     >
-      <main className="studio page">
+      <main className="studio page" aria-busy={leaving} data-leaving={leaving}>
         <div className="stage">
           <div className="formats" role="group" aria-label="Video size">
             {FORMAT_IDS.map((id) => (
@@ -97,10 +113,10 @@ export function Studio({ home, title, year, years, onYear, sampleNote, order, so
 
         <div className="panel">
           <div className="title">
-            <h1>{title}</h1>
+            <h1>{leaving ? `Reading ${asked}…` : title}</h1>
             <label className="field field-inline">
               <span>Year</span>
-              <select value={year} onChange={(event) => onYear(Number(event.target.value))}>
+              <select value={leaving ? asked : year} disabled={leaving} onPointerEnter={warmUp} onFocus={warmUp} onChange={(event) => pickYear(Number(event.target.value))}>
                 {years.map((option) => (
                   <option key={option}>{option}</option>
                 ))}

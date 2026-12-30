@@ -15,7 +15,7 @@ export const DASH_LEAP = 7;
 /** The technique's name and the best day, in frames after the release. */
 export const NAMED = { move: 9, best: 24 };
 
-/** Frames between the villages lighting up. The music plays three beats to every two of these. */
+/** Frames between the lands lighting up. The music plays three beats to every two of these. */
 export const BEAT_FRAMES = 15;
 
 /** The climb up the lantern path, in frames of its scene. */
@@ -27,9 +27,9 @@ export function climbFrame(progress: number): number {
   return sceneStart('training') + CLIMB.start + (CLIMB.end - CLIMB.start) * eased;
 }
 
-/** When each village lights up, in frames of its scene: one a beat, smallest first, home last. Others sleep. */
-export function villageWakes({ villages, home }: ShinobiProfile): Map<VillageId, number> {
-  const waking = villages.filter(({ id, share }) => id !== home && share > 0).sort((a, b) => a.share - b.share);
+/** When each language's land lights up, in frames of its scene: one a beat, smallest first, the main one last. */
+export function villageWakes({ lands, home }: ShinobiProfile): Map<VillageId, number> {
+  const waking = lands.filter(({ id, share }) => id !== home && share > 0).sort((a, b) => a.share - b.share);
   const wakes = new Map(waking.map(({ id }, i) => [id, (i + 1) * BEAT_FRAMES]));
   return wakes.set(home, Math.max(waking.length + 1, 2) * BEAT_FRAMES);
 }

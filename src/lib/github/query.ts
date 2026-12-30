@@ -8,6 +8,7 @@ query Unwrapped($login: String!, $from: DateTime!, $to: DateTime!) {
       totalCount
     }
     contributionsCollection(from: $from, to: $to) {
+      contributionYears
       totalCommitContributions
       totalPullRequestContributions
       totalIssueContributions

@@ -43,12 +43,15 @@ describe.each([
 });
 
 describe('planMusic', () => {
-  it('shouts on the leap, the scroll, the release and the stamp', () => {
-    for (const frame of [9, CUES.scrollOpen, CUES.techniqueRelease, CUES.rankStamp]) expect(at(planMusic(stats), frame, 'shout'), `frame ${frame}`).not.toHaveLength(0);
+  it('marks the leap, the scroll, the release and the stamp', () => {
+    const plan = planMusic(stats);
+    expect(at(plan, 9, 'hand')).toHaveLength(1);
+    expect(at(plan, CUES.techniqueRelease, 'sparkle')).toHaveLength(1);
+    for (const frame of [CUES.scrollOpen, CUES.rankStamp]) expect(at(plan, frame, 'flourish'), `frame ${frame}`).toHaveLength(1);
   });
 
   it('jumps once for each rank earned and only taps the rest', () => {
-    const jumps = (plan: MusicPlan) => CUES.rankClimb.filter((cue) => at(plan, cue, 'shout').length > 0).length;
+    const jumps = (plan: MusicPlan) => CUES.rankClimb.filter((cue) => at(plan, cue, 'hand').length > 0).length;
     expect(jumps(planMusic(stats))).toBe(5);
     expect(jumps(planMusic(quiet))).toBe(1);
   });
@@ -64,7 +67,8 @@ describe('planBattleMusic', () => {
   it('sounds every blow of the year on its frame', () => {
     const list = allBlows(fight);
     expect(list.length).toBeGreaterThan(12);
-    for (const { frame, kind } of list) expect(at(battle, frame, kind === 'clash' ? 'clash' : 'shout'), `frame ${frame}`).not.toHaveLength(0);
+    const heard = { clash: 'clash', hit: 'clapper', ultimate: 'flourish' } as const;
+    for (const { frame, kind } of list) expect(at(battle, frame, heard[kind]), `frame ${frame} ${kind}`).not.toHaveLength(0);
     expect(at(battle, FINALE.release, 'element')).toHaveLength(1);
   });
 });

@@ -13,6 +13,19 @@ export function years(now = new Date()): number[] {
   return Array.from({ length: last - FIRST_YEAR + 1 }, (_, i) => last - i);
 }
 
+/**
+ * The years worth offering for these people: the ones all of them were active in, or any of them when
+ * they never overlapped. The year on show is always among them.
+ */
+export function yearsFor(people: { activeYears: number[] }[], shown: number, now = new Date()): number[] {
+  const all = years(now);
+  const known = people.filter(({ activeYears }) => activeYears.length > 0);
+  if (known.length === 0) return all;
+  const shared = all.filter((year) => known.every(({ activeYears }) => activeYears.includes(year)));
+  const offered = shared.length > 0 ? shared : all.filter((year) => known.some(({ activeYears }) => activeYears.includes(year)));
+  return all.filter((year) => year === shown || offered.includes(year));
+}
+
 export function parseYear(raw: string | null | undefined, now = new Date()): number | { error: string } {
   const last = now.getUTCFullYear();
   if (raw === null || raw === undefined || raw === '') return Math.min(DEFAULT_YEAR, last);

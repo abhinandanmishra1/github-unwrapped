@@ -1,7 +1,6 @@
 import { normalizeUsername } from '../../../../lib/github/normalize';
 import { parseYear } from '../../../../lib/params';
 import { shinobiProfile } from '../../../../lib/shinobi/profile';
-import { VILLAGES } from '../../../../lib/shinobi/villages';
 import { ogCard } from '../../../../server/og/card';
 import { failure, failureFrom } from '../../../../server/responses';
 import { getCachedStats } from '../../../../server/statsCache';
@@ -18,8 +17,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   try {
     const stats = await getCachedStats(login, year, { sample: query.get('sample') === '1' });
     const total = stats.totals.contributions;
-    const { rankTitle, home } = shinobiProfile(stats);
-    const caption = `${VILLAGES[home].name}, ${total.toLocaleString('en-US')} ${total === 1 ? 'contribution' : 'contributions'}`;
+    const { rankTitle, mainLanguage } = shinobiProfile(stats);
+    const caption = `${mainLanguage ? `${mainLanguage}, ` : ''}${total.toLocaleString('en-US')} ${total === 1 ? 'contribution' : 'contributions'}`;
     return await ogCard({ title: `${fitText(stats.name, 26)}'s ${year} in code`, headline: rankTitle, caption, isSample: stats.isSample });
   } catch (error) {
     return failureFrom(error);

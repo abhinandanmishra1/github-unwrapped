@@ -1,8 +1,8 @@
+// Five lands, each with an element. Languages belong to one, which gives a person their technique.
 export type VillageId = 'leaf' | 'sand' | 'mist' | 'cloud' | 'stone';
 
 export type Village = {
   id: VillageId;
-  name: string;
   element: string;
   kanji: string;
   /** Title of the village's leader. */
@@ -14,7 +14,6 @@ export type Village = {
 export const VILLAGES: Record<VillageId, Village> = {
   leaf: {
     id: 'leaf',
-    name: 'Hidden Leaf',
     element: 'Fire',
     kanji: '火',
     kage: 'Hokage',
@@ -23,7 +22,6 @@ export const VILLAGES: Record<VillageId, Village> = {
   },
   sand: {
     id: 'sand',
-    name: 'Hidden Sand',
     element: 'Wind',
     kanji: '風',
     kage: 'Kazekage',
@@ -32,7 +30,6 @@ export const VILLAGES: Record<VillageId, Village> = {
   },
   mist: {
     id: 'mist',
-    name: 'Hidden Mist',
     element: 'Water',
     kanji: '水',
     kage: 'Mizukage',
@@ -41,7 +38,6 @@ export const VILLAGES: Record<VillageId, Village> = {
   },
   cloud: {
     id: 'cloud',
-    name: 'Hidden Cloud',
     element: 'Lightning',
     kanji: '雷',
     kage: 'Raikage',
@@ -50,7 +46,6 @@ export const VILLAGES: Record<VillageId, Village> = {
   },
   stone: {
     id: 'stone',
-    name: 'Hidden Stone',
     element: 'Earth',
     kanji: '土',
     kage: 'Tsuchikage',

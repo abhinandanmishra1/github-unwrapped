@@ -8,6 +8,7 @@
         "totalCount": 128
       },
       "contributionsCollection": {
+        "contributionYears": [2026, 2024],
         "totalCommitContributions": 62,
         "totalPullRequestContributions": 11,
         "totalIssueContributions": 4,

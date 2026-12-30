@@ -1,7 +1,9 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 import { normalizeUsername } from '../lib/github/normalize';
+import { yearsFor } from '../lib/params';
+import { warmYear } from './lookup';
 
 export type NameFieldProps = {
   name: string;
@@ -11,10 +13,12 @@ export type NameFieldProps = {
   /** The id of the message that says what is wrong with it. */
   error?: string;
   onEdit: () => void;
+  /** Once they have finished typing. */
+  onDone: () => void;
   enter?: 'go' | 'next';
 };
 
-export function NameField({ name, label, placeholder, input, error, onEdit, enter = 'go' }: NameFieldProps) {
+export function NameField({ name, label, placeholder, input, error, onEdit, onDone, enter = 'go' }: NameFieldProps) {
   return (
     <label className="field field-name">
       <span>{label}</span>
@@ -31,18 +35,42 @@ export function NameField({ name, label, placeholder, input, error, onEdit, ente
         aria-invalid={error !== undefined}
         aria-describedby={error}
         onChange={onEdit}
+        onBlur={onDone}
       />
     </label>
   );
 }
 
-export function YearField({ years, defaultYear }: { years: number[]; defaultYear: number }) {
+type YearChoice = { year: number; years: number[]; pick: (year: number) => void; look: (names: (string | undefined)[]) => void };
+
+/** The year picked on a form. Once it is known who it is for, only the years they were active in stay. */
+export function useYear(all: number[], defaultYear: number): YearChoice {
+  const [year, pick] = useState(all.includes(defaultYear) ? defaultYear : all[0]);
+  const [years, setYears] = useState(all);
+  const look = useCallback(
+    async (names: (string | undefined)[]) => {
+      const logins = names.flatMap((name) => normalizeUsername(name ?? '') ?? []);
+      if (logins.length === 0) return;
+      const found = await Promise.all(logins.map((login) => warmYear(login, year)));
+      const people = found.flatMap((activeYears) => (activeYears ? [{ activeYears }] : []));
+      const offered = people.length > 0 ? yearsFor(people, NaN) : all;
+      if (offered.length === 0) return;
+      setYears(offered);
+      pick((current) => (offered.includes(current) ? current : offered[0]));
+      if (!offered.includes(year)) for (const login of logins) void warmYear(login, offered[0]);
+    },
+    [all, year],
+  );
+  return { year, years, pick, look };
+}
+
+export function YearField({ year, years, pick }: YearChoice) {
   return (
     <label className="field">
       <span>Year</span>
-      <select name="year" defaultValue={years.includes(defaultYear) ? defaultYear : years[0]}>
-        {years.map((year) => (
-          <option key={year}>{year}</option>
+      <select name="year" value={year} onChange={(event) => pick(Number(event.target.value))}>
+        {years.map((option) => (
+          <option key={option}>{option}</option>
         ))}
       </select>
     </label>

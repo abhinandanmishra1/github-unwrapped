@@ -4,7 +4,6 @@ import type { FighterId } from './battle/fighters';
 import { DEFAULT_YEAR } from './params';
 import { matchCharacter } from './shinobi/character';
 import { shinobiProfile } from './shinobi/profile';
-import { VILLAGES } from './shinobi/villages';
 import type { UnwrappedStats } from './stats/types';
 
 const CREDIT = 'Made with GitHub Unwrapped 🚀 #GitHubUnwrapped #developers';
@@ -16,8 +15,8 @@ export function buildCaption(stats: UnwrappedStats): string {
 
   const facts = [`${totals.contributions.toLocaleString('en-US')} ${totals.contributions === 1 ? 'contribution' : 'contributions'}`];
   if (derived.longestStreak.length > 1) facts.push(`a ${derived.longestStreak.length}-day streak`);
-  const { rankTitle, home } = shinobiProfile(stats);
-  return `My code earned me the rank of ${rankTitle} in the ${VILLAGES[home].name}: ${facts.join(' and ')} in ${year}. The character I code like: ${matchCharacter(stats).name}. Who are you? ${CREDIT}`;
+  const { rankTitle, mainLanguage } = shinobiProfile(stats);
+  return `My code earned me the rank of ${rankTitle}: ${facts.join(' and ')} in ${year}${mainLanguage ? `, mostly in ${mainLanguage}` : ''}. The character I code like: ${matchCharacter(stats).name}. Who are you? ${CREDIT}`;
 }
 
 const VERDICTS = { even: 'and nothing could part them', close: "by a blade's width", clear: 'and it was clear', crushing: 'and it was no contest' } as const;

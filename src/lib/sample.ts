@@ -96,6 +96,7 @@ function makeStats(year: number, login: string, temper: Temper, languages: Unwra
       repo('dotfiles', 0.05, 12, 'Shell', '#89e051'),
     ],
     followers: 312,
+    activeYears: [],
   };
   return { ...stats, derived: deriveStats(stats) };
 }

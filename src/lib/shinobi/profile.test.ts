@@ -25,38 +25,35 @@ function stats({ login = 'ada', contributions = 0, languages = [], repos = [] }:
     languages: languages.map(([name, share]) => ({ name, share, color: '#000000' })),
     repos,
     followers: 0,
+    activeYears: [],
   };
   return { ...input, derived: deriveStats(input) };
 }
 
-describe('shinobiProfile villages', () => {
-  it('always lists all five with summed shares and their languages', () => {
-    const profile = shinobiProfile(
-      stats({ languages: [['TypeScript', 0.4], ['Python', 0.2], ['JavaScript', 0.1]] }),
-    );
-    expect(profile.villages.map((v) => v.id)).toEqual(['leaf', 'sand', 'mist', 'cloud', 'stone']);
-    expect(profile.villages[0].share).toBeCloseTo(0.5);
-    expect(profile.villages[0].languages).toEqual(['TypeScript', 'JavaScript']);
-    expect(profile.villages[1]).toEqual({ id: 'sand', share: 0.2, languages: ['Python'] });
-    expect(profile.villages[2]).toEqual({ id: 'mist', share: 0, languages: [] });
+describe('shinobiProfile languages', () => {
+  const lands = (languages: [string, number][]) => shinobiProfile(stats({ languages })).lands.map(({ language }) => language);
+
+  it('gives every language a land of its own, in its own village where that is free', () => {
+    expect(lands([['TypeScript', 0.7], ['Python', 0.12], ['JavaScript', 0.05], ['CSS', 0.04], ['HTML', 0.03]])).toEqual(['TypeScript', 'Python', 'JavaScript', 'CSS', 'HTML']);
+    expect(lands([['Rust', 1]])).toEqual([null, null, null, null, 'Rust']);
+    expect(shinobiProfile(stats({ languages: [['Go', 0.6], ['Dart', 0.4]] })).lands).toEqual([
+      { id: 'leaf', language: 'Dart', share: 0.4 },
+      { id: 'sand', language: null, share: 0 },
+      { id: 'mist', language: 'Go', share: 0.6 },
+      { id: 'cloud', language: null, share: 0 },
+      { id: 'stone', language: null, share: 0 },
+    ]);
   });
 
-  it('makes home the largest summed share, not the village of the top language', () => {
-    const profile = shinobiProfile(stats({ languages: [['Python', 0.4], ['Rust', 0.25], ['C', 0.25]] }));
-    expect(profile.home).toBe('stone');
+  it('is at home where the main language is, whatever the others add up to', () => {
+    const profile = shinobiProfile(stats({ languages: [['Rust', 0.25], ['Python', 0.4], ['C', 0.25]] }));
+    expect(profile).toMatchObject({ home: 'sand', mainLanguage: 'Python' });
   });
 
-  it('breaks a tie by the language listed first', () => {
-    // 0.1 + 0.2 is not exactly 0.3 in floating point; it still counts as a tie.
-    expect(shinobiProfile(stats({ languages: [['Go', 0.3], ['Ruby', 0.2], ['PHP', 0.1]] })).home).toBe('mist');
-    expect(shinobiProfile(stats({ languages: [['Ruby', 0.2], ['Go', 0.3], ['PHP', 0.1]] })).home).toBe('leaf');
-  });
-
-  it('picks a home village from the login when there are no languages', () => {
+  it('picks a home from the login when there are no languages', () => {
     const profile = shinobiProfile(stats({ login: 'Ada' }));
-    expect(profile.home).toBe(villageByHash('ada'));
-    expect(shinobiProfile(stats({ login: 'ada' })).home).toBe(profile.home);
-    expect(profile.villages).toHaveLength(5);
+    expect(profile).toMatchObject({ home: villageByHash('ada'), mainLanguage: null });
+    expect(profile.lands.every(({ language }) => language === null)).toBe(true);
   });
 });
 
@@ -69,7 +66,7 @@ describe('shinobiProfile rank', () => {
     expect(profile.next).toEqual({ title: 'Jonin', remaining: 400, progress: 0.5 });
   });
 
-  it('names the kage after the home village, as current and next title', () => {
+  it('names the kage after the main language, as current and next title', () => {
     const kage = shinobiProfile(stats({ contributions: 5000, languages: [['Python', 1]] }));
     expect(kage.rank).toBe('kage');
     expect(kage.rankTitle).toBe('Kazekage');
@@ -90,7 +87,7 @@ describe('shinobiProfile rank', () => {
     expect(profile.rank).toBe('academy');
     expect(profile.rankTitle).toBe('Academy Student');
     expect(profile.next).toEqual({ title: 'Genin', remaining: 50, progress: 0 });
-    for (const village of profile.villages) expect(village.share).toBe(0);
+    for (const land of profile.lands) expect(land.share).toBe(0);
   });
 
   it('never shows a full bar to a quiet year whose stars outscore genin', () => {

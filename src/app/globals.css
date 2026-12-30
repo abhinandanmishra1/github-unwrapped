@@ -632,6 +632,12 @@ legend {
   gap: clamp(1.8rem, 4vw, 4rem);
   padding-block: 0.4rem 4rem;
 }
+.studio[data-leaving='true'] .stage,
+.studio[data-leaving='true'] .panel > :not(.title) {
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
 .stage {
   position: sticky;
   top: 1.2rem;

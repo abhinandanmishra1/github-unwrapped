@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BattleStudio } from '../../../../components/BattleStudio';
 import { Notice } from '../../../../components/Notice';
 import { normalizeUsername } from '../../../../lib/github/normalize';
-import { parseYear, sameLogin, years } from '../../../../lib/params';
+import { parseYear, sameLogin, years, yearsFor } from '../../../../lib/params';
 import { battlePath } from '../../../../lib/share';
 import { BAD_USERNAME, firstOf, PROBLEM_TITLES, safeDecode } from '../../../../server/query';
 import { describeError } from '../../../../server/responses';
@@ -54,7 +54,7 @@ export default async function Page(props: Props) {
   const found = await lookUp(props);
   if (found.ok) {
     const { a, b, fighters } = found.rivals;
-    return <BattleStudio key={`${a.login}:${b.login}:${a.year}`} a={a} b={b} initialFighters={fighters} years={years()} siteUrl={siteUrl()} />;
+    return <BattleStudio key={`${a.login}:${b.login}:${a.year}`} a={a} b={b} initialFighters={fighters} years={yearsFor([a, b], a.year)} siteUrl={siteUrl()} />;
   }
   const { code, error, logins, year } = found;
   const retry = logins && (code === 'rate_limited' || code === 'github_error');

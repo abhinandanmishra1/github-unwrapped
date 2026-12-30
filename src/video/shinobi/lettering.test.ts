@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languageList, lineSize, sharePercent, villagesTitle } from './lettering';
+import { languagesTitle, lineSize, sharePercent } from './lettering';
 
 describe('lineSize', () => {
   it('uses the full size for a short name and shrinks a long one', () => {
@@ -26,22 +26,14 @@ describe('sharePercent', () => {
   });
 });
 
-describe('languageList', () => {
-  it('names up to the limit and counts the rest', () => {
-    expect(languageList(['Go'], 2)).toBe('Go');
-    expect(languageList(['C++', 'Zig', 'CSS'], 3)).toBe('C++, Zig, CSS');
-    expect(languageList(['C++', 'Zig', 'CSS', 'HTML'], 2)).toBe('C++, Zig +2');
-    expect(languageList([], 2)).toBe('');
-  });
-});
-
-describe('villagesTitle', () => {
-  it('counts the villages that really hold code', () => {
-    expect([0, 1, 2, 5].map(villagesTitle)).toEqual([
-      'Five villages, one of them home',
-      'One village holds your code',
-      'Two villages hold your code',
-      'Five villages hold your code',
+describe('languagesTitle', () => {
+  it('counts the languages on the map', () => {
+    expect([0, 1, 2, 4, 5].map(languagesTitle)).toEqual([
+      'Your languages are still ahead',
+      'Your code speaks one language',
+      'Your code speaks two languages',
+      'Your code speaks four languages',
+      'Your top five languages',
     ]);
   });
 });

@@ -26,6 +26,7 @@ function makeInput(
     languages: [],
     repos: [],
     followers: 0,
+    activeYears: [],
   };
 }
 

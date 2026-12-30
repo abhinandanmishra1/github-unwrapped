@@ -42,5 +42,7 @@ export type UnwrappedStats = {
     color: string | null;
   }[];
   followers: number;
+  /** Every year with contributions, newest first; empty for made-up data, which has any year. */
+  activeYears: number[];
   derived: Derived;
 };

@@ -49,6 +49,7 @@ export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleSt
       title={`${names.a} vs ${names.b}`}
       year={year}
       years={years}
+      logins={[a.login, b.login]}
       onYear={(next) => router.push(pathFor({ year: next }))}
       sampleNote={sample ? `Sample data: these numbers are made up, not @${a.login}’s or @${b.login}’s.` : null}
       order={order}
@@ -58,7 +59,7 @@ export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleSt
           setSound(on);
           remember({ sound: on });
         },
-        about: 'The music follows the fight: every blow, clash and shout lands where the two years meet.',
+        about: 'The music follows the fight: every blow and clash lands where the two years meet.',
       }}
       caption={buildBattleCaption(a, b)}
       siteUrl={siteUrl}
