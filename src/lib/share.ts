@@ -10,7 +10,7 @@ const CREDIT = 'Made with GitHub Unwrapped 🚀 #GitHubUnwrapped #developers';
 
 export function buildCaption(stats: UnwrappedStats): string {
   const { year, totals, derived } = stats;
-  if (stats.isSample) return `A year on GitHub as a 30-second ninja film. This one is a sample; make your own. ${CREDIT}`;
+  if (stats.isSample) return `A year on GitHub as a half-minute ninja film. This one is a sample; make your own. ${CREDIT}`;
   if (totals.contributions === 0) return `A quiet ${year}, training in the hills. Next year I climb the ranks. ${CREDIT}`;
 
   const facts = [`${totals.contributions.toLocaleString('en-US')} ${totals.contributions === 1 ? 'contribution' : 'contributions'}`];

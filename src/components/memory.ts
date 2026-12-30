@@ -6,8 +6,6 @@ type Memory = {
   opponent?: string;
   format?: FormatId;
   sound?: boolean;
-  /** Renders on their way, by order and format, so that a refresh finds them again. */
-  jobs?: Record<string, { id: string; signature: string; at: number }>;
 };
 
 const KEY = 'github-unwrapped';

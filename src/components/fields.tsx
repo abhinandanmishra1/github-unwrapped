@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { normalizeUsername } from '../lib/github/normalize';
-import { yearsFor } from '../lib/params';
+import { years as everyYear, yearsFor } from '../lib/params';
 import { warmYear } from './lookup';
 
 export type NameFieldProps = {
@@ -47,19 +47,21 @@ type YearChoice = { year: number; years: number[]; pick: (year: number) => void;
 export function useYear(all: number[], defaultYear: number): YearChoice {
   const [year, pick] = useState(all.includes(defaultYear) ? defaultYear : all[0]);
   const [years, setYears] = useState(all);
+  // The page was exported some time ago: a new year may have begun since.
+  useEffect(() => setYears((shown) => (shown === all ? everyYear() : shown)), [all]);
   const look = useCallback(
     async (names: (string | undefined)[]) => {
       const logins = names.flatMap((name) => normalizeUsername(name ?? '') ?? []);
       if (logins.length === 0) return;
       const found = await Promise.all(logins.map((login) => warmYear(login, year)));
       const people = found.flatMap((activeYears) => (activeYears ? [{ activeYears }] : []));
-      const offered = people.length > 0 ? yearsFor(people, NaN) : all;
+      const offered = people.length > 0 ? yearsFor(people, NaN) : everyYear();
       if (offered.length === 0) return;
       setYears(offered);
       pick((current) => (offered.includes(current) ? current : offered[0]));
       if (!offered.includes(year)) for (const login of logins) void warmYear(login, offered[0]);
     },
-    [all, year],
+    [year],
   );
   return { year, years, pick, look };
 }

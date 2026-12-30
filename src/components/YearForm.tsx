@@ -1,14 +1,13 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { profilePath } from '../lib/share';
 import { NameField, readName, useYear, YearField } from './fields';
+import { warmYear } from './lookup';
 import { recall, remember } from './memory';
 
 /** One username, one film. */
 export function YearForm({ years, defaultYear }: { years: number[]; defaultYear: number }) {
-  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [leaving, startLeaving] = useTransition();
@@ -29,7 +28,10 @@ export function YearForm({ years, defaultYear }: { years: number[]; defaultYear:
       return;
     }
     remember({ username: read.login });
-    startLeaving(() => router.push(profilePath(read.login, { year: choice.year })));
+    startLeaving(async () => {
+      await warmYear(read.login, choice.year);
+      window.location.assign(profilePath(read.login, { year: choice.year }));
+    });
   };
 
   return (

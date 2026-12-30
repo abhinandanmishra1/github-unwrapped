@@ -3,11 +3,9 @@ import { SavedVideos } from '../components/SavedVideos';
 import { Showreel } from '../components/Showreel';
 import { World } from '../components/World';
 import { YearForm } from '../components/YearForm';
-import { normalizeUsername } from '../lib/github/normalize';
-import { DEFAULT_YEAR, parseYear, years } from '../lib/params';
+import { DEFAULT_YEAR, years } from '../lib/params';
 import { REPO, REPO_URL } from '../lib/repo';
 import { CHARACTERS } from '../lib/shinobi/character';
-import { firstOf } from '../server/query';
 
 const SCENES = [
   'A scroll opens on your name',
@@ -24,14 +22,7 @@ const STAKES = [
   { picture: 'battle-far', title: 'Far ahead', text: 'Out comes the strongest weapon.' },
 ];
 
-type Search = Promise<Record<string, string | string[] | undefined>>;
-
-export default async function Page({ searchParams }: { searchParams: Search }) {
-  const query = await searchParams;
-  const year = parseYear(firstOf(query, 'year'));
-  const defaultYear = typeof year === 'number' ? year : DEFAULT_YEAR;
-  const names = { a: normalizeUsername(firstOf(query, 'a') ?? '') ?? undefined, b: normalizeUsername(firstOf(query, 'b') ?? '') ?? undefined };
-
+export default function Page() {
   return (
     <World scenic>
       <main>
@@ -42,8 +33,8 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           </picture>
           <div className="page">
             <h1>What rank has your code earned?</h1>
-            <p className="lead">Your year on GitHub becomes a 30-second ninja film, with a rank, your top languages and music made from your own days.</p>
-            <YearForm years={years()} defaultYear={defaultYear} />
+            <p className="lead">Your year on GitHub becomes a half-minute ninja film, with a rank, your top languages and music made from your own days.</p>
+            <YearForm years={years()} defaultYear={DEFAULT_YEAR} />
           </div>
         </section>
 
@@ -52,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
         <section className="film page">
           <Showreel name="year" label="A year as a film, on sample data" />
           <div>
-            <h2>Thirty seconds, six scenes</h2>
+            <h2>Half a minute, six scenes</h2>
             <p className="lead">No two are the same. The path, the languages, the technique and every drum hit come from one person’s commits.</p>
             <ol className="scenes">
               {SCENES.map((text, i) => (
@@ -69,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           <div className="page">
             <h2>Now challenge somebody</h2>
             <p className="lead">Two usernames, two ninjas, twelve rounds. Each month goes to whoever made more contributions on more days.</p>
-            <BattleForm years={years()} defaultYear={defaultYear} names={names} />
+            <BattleForm years={years()} defaultYear={DEFAULT_YEAR} />
             <ul className="stakes">
               {STAKES.map(({ picture, title, text }) => (
                 <li key={title}>

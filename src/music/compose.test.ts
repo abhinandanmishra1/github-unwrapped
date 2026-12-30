@@ -7,7 +7,7 @@ import { BATTLE_FRAMES, FINALE } from '../video/battle/timing';
 import { sampleStats } from '../lib/sample';
 import { CUES } from '../video/shinobi/cues';
 import { YEAR_FRAMES } from '../video/timeline';
-import { compose, composeGently, encodeWav, type Track } from './compose';
+import { compose, encodeWav, type Track } from './compose';
 import { planBattleMusic, planMusic } from './plan';
 
 const RATE = 44100;
@@ -73,8 +73,8 @@ describe('compose', () => {
     }
   });
 
-  it('is the same again for the same person, and different for another', async () => {
-    const again = await composeGently(plan);
+  it('is the same again for the same person, and different for another', () => {
+    const again = compose(plan);
     expect(Buffer.from(again.left.buffer).equals(Buffer.from(track.left.buffer))).toBe(true);
     const other = compose({ ...plan, seed: 'somebody-else' });
     expect(Buffer.from(other.left.buffer).equals(Buffer.from(track.left.buffer))).toBe(false);

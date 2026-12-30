@@ -314,47 +314,18 @@ function master({ left, right }: Mixer, plan: MusicPlan): void {
   limit(left, right, CEILING);
 }
 
-/** The work in slices of a fraction of a second, ending with the finished track. */
-function* composing(plan: MusicPlan): Generator<void, Track> {
+export function compose(plan: MusicPlan): Track {
   const band = new Band(plan);
   playFlute(band);
-  yield;
-  for (const [index, section] of plan.sections.entries()) {
-    playSection(band, section, sectionEnd(plan, index));
-    yield;
-  }
+  plan.sections.forEach((section, index) => playSection(band, section, sectionEnd(plan, index)));
   // Home: the last chord rings under everything.
   band.pad(plan.home, plan.length - plan.home, 'G', 1.3);
   band.bass(plan.home, plan.length - plan.home, CHORDS.G.bass, 1);
   [55, 62, 67, 71, 74, 79, 83].forEach((note, i) => band.string(plan.home + i * 0.028, note, 0.85, i * 0.15 - 0.45, 2.1));
-  yield;
-  for (const [i, sound] of plan.sounds.entries()) {
-    band.play(sound);
-    if (i % 8 === 7) yield;
-  }
-  yield;
+  for (const sound of plan.sounds) band.play(sound);
   band.mix.addReverb(1.9);
-  yield;
   master(band.mix, plan);
   return { sampleRate: SAMPLE_RATE, left: band.mix.left, right: band.mix.right };
-}
-
-export function compose(plan: MusicPlan): Track {
-  const work = composing(plan);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-  }
-}
-
-/** The same, letting the server answer other requests between slices. */
-export async function composeGently(plan: MusicPlan): Promise<Track> {
-  const work = composing(plan);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
 }
 
 /** 16-bit stereo WAV. */

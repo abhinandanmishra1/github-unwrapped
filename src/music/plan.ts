@@ -1,12 +1,14 @@
 // Turns somebody's video into a score: the tune's sections, and a sound for everything that happens
 // on screen. Small and plain, so that it can be sent to a worker, which plays it with compose().
-import type { Duel, Side } from '../lib/battle/duel';
+import { duel as fought, type Duel, type Side } from '../lib/battle/duel';
 import { FIGHTERS, type FighterId } from '../lib/battle/fighters';
 import { FPS } from '../lib/formats';
+import type { Subject } from '../lib/order';
 import { shinobiProfile } from '../lib/shinobi/profile';
 import { missionGrade, RANKS } from '../lib/shinobi/rank';
 import type { VillageId } from '../lib/shinobi/villages';
 import type { UnwrappedStats } from '../lib/stats/types';
+import { shortNames } from '../video/battle/names';
 import { allBlows, BATTLE_FRAMES, BEAT as BATTLE_BEAT, FINALE, INTRO, RESULT, ROUNDS } from '../video/battle/timing';
 import { seeded } from '../video/random';
 import { CUES } from '../video/shinobi/cues';
@@ -313,4 +315,11 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
     hits: [INTRO.versus, FINALE.release, home].map(seconds),
     home: seconds(home),
   };
+}
+
+/** The score for whatever is being filmed. */
+export function planFor(subject: Subject): MusicPlan {
+  if ('stats' in subject) return planMusic(subject.stats);
+  const { a, b, fighters } = subject;
+  return planBattleMusic({ duel: fought(a, b), names: shortNames(a, b), fighters });
 }

@@ -1,6 +1,6 @@
 # GitHub Unwrapped
 
-What rank has your code earned? Enter a GitHub username and its year becomes a 30-second ninja film, with music composed from that person's own commits. Then challenge somebody else and fight it out, month by month. There is no sign-in.
+What rank has your code earned? Enter a GitHub username and its year becomes a half-minute ninja film, with music composed from that person's own commits. Then challenge somebody else and fight it out, month by month. There is no sign-in.
 
 ![The landing page: a mountain village at night](docs/media/landing.jpg)
 
@@ -41,10 +41,10 @@ You need Node 22.12 or newer and a GitHub token. [Create a classic token](https:
 ```sh
 npm install
 cp .env.example .env.local   # then put your token in GITHUB_TOKEN
-npm run dev                  # http://localhost:3000
+npm start                    # builds the site and runs it at http://localhost:8787
 ```
 
-No token yet? Add `?sample=1` to any profile page, such as `http://localhost:3000/u/octocat?sample=1` or `http://localhost:3000/vs/octocat/hubot?sample=1`, to see it with made-up data. Sample videos always say so.
+No token yet? Add `?sample=1` to any profile page, such as `http://localhost:8787/u/octocat?sample=1` or `http://localhost:8787/vs/octocat/hubot?sample=1`, to see it with made-up data. Sample videos always say so.
 
 ## Sizes
 
@@ -55,7 +55,7 @@ No token yet? Add `?sample=1` to any profile page, such as `http://localhost:300
 | Portrait | 1080 x 1350 | LinkedIn feed, Instagram feed |
 | Landscape | 1920 x 1080 | X |
 
-The preview plays in the browser. MP4s are rendered on the server, one at a time, and take about a minute and a half on two processor cores; more cores make it faster. Finished videos are kept in the browser, so a refresh loses nothing, and a render that was still on its way is picked up again.
+Videos are made in the visitor's own browser, picture and sound, so nothing is uploaded and no server has to render. The size on show starts by itself in the background, steps aside while the preview plays, and is kept in the browser once it is done, so a refresh loses nothing. It works in current versions of Chrome, Edge, Safari and Firefox. How long it takes depends on the device: with a graphics card it is much faster than without one.
 
 ## From the command line
 
@@ -81,7 +81,7 @@ The videos land in `out/`. The command does not read `.env.local`, so set `GITHU
 
 Private contributions are counted only if you have turned them on: on GitHub, open Settings, then Public profile, and under "Contributions & activity" turn on "Include private contributions on my profile". Only their number is used. Private repos are never named.
 
-Daily counts come from the calendar on the public profile page, because GitHub's API leaves out private work that your token cannot read, such as an organization's behind single sign-on. If that page cannot be read, the API's lower numbers are used and the server log says so.
+Daily counts come from the calendar on the public profile page, because GitHub's API leaves out private work that your token cannot read, such as an organization's behind single sign-on. If that page cannot be read, the API's lower numbers are used and the Worker's log says so.
 
 ## Ranks
 
@@ -101,19 +101,21 @@ Repos are graded by commits: S from 200, A from 100, B from 50, C from 20, and D
 
 ## Deploy
 
-Rendering needs Chromium and a real server, so serverless hosts will not do. The Docker image has everything:
+The site runs on Cloudflare's free plan. All pages are plain files, which are free to serve without limit. One small Worker looks people up on GitHub, keeps each answer for an hour, and puts the names into link previews. The free plan allows 100,000 of those requests a day, and stops there instead of charging.
 
 ```sh
-docker build -t github-unwrapped .
-docker run -p 3000:3000 -e GITHUB_TOKEN=... -e SITE_URL=https://your-site.example -v unwrapped-videos:/app/.cache/renders github-unwrapped
+npx wrangler login
+npx wrangler secret put GITHUB_TOKEN   # paste the token when it asks
+npm run deploy
 ```
 
-Run one instance: the render queue and its progress live in memory. Give it at least 2 GB of memory. The settings are described in [.env.example](.env.example).
+The address is in [wrangler.jsonc](wrangler.jsonc) under `routes`; its domain has to be on the same Cloudflare account. For an address of your own, change it there and set `NEXT_PUBLIC_SITE_URL` while building, as it is shown at the end of every video.
 
 ## Work on it
 
 ```sh
 npm test            # unit tests
+npm run dev         # pages that reload as you edit, at http://localhost:3000; keep npm start running for lookups
 npm run studio      # scrub through every video in Remotion Studio
 npm run compose     # recompose the sample music after changing src/music
 npx tsx scripts/site-art/render.ts     # repaint the website's village
@@ -125,11 +127,12 @@ npx tsx scripts/site-art/fighters.tsx  # redraw the fighters' portraits
 | `src/lib` | Stats, ranks, battle rules and captions: plain functions |
 | `src/video` | The videos, as React components |
 | `src/music` | The synthesizer and the score |
-| `src/server` | Render queue, cache and downloads |
-| `src/app`, `src/components` | The website |
+| `src/app`, `src/components` | The website, and making videos in the browser |
+| `worker` | The lookups and link previews on Cloudflare |
+| `scripts` | The command line renderer, and the site's own pictures |
 
 ## Notices
 
 - Unofficial fan-made theme. Not affiliated with or endorsed by the Naruto rights holders. All art and music is original; rank and character names appear as text only.
 - Not made by or affiliated with GitHub.
-- The videos are made with [Remotion](https://www.remotion.dev/), which is free for individuals and companies of up to three people. Larger companies need a [Remotion license](https://www.remotion.dev/license).
+- The videos are made with [Remotion](https://www.remotion.dev/), whose browser renderer counts each finished video with its makers and sends them the site's address, but nothing about the person. It is free for individuals and companies of up to three people. Larger companies need a [Remotion license](https://www.remotion.dev/license).

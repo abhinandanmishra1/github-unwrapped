@@ -1,20 +1,20 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import type { Side } from '../lib/battle/duel';
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from '../lib/battle/fighters';
+import { normalizeUsername } from '../lib/github/normalize';
 import { sameLogin } from '../lib/params';
 import { battlePath } from '../lib/share';
 import { NameField, readName, useYear, YearField } from './fields';
 import { FighterPicker } from './FighterPicker';
+import { warmYear } from './lookup';
 import { recall, remember } from './memory';
 
 const SIDES = ['a', 'b'] as const;
 
 /** Two usernames and a ninja each, facing one another. */
-export function BattleForm({ years, defaultYear, names }: { years: number[]; defaultYear: number; names: { a?: string; b?: string } }) {
-  const router = useRouter();
+export function BattleForm({ years, defaultYear }: { years: number[]; defaultYear: number }) {
   const inputs = { a: useRef<HTMLInputElement>(null), b: useRef<HTMLInputElement>(null) };
   const [fighters, setFighters] = useState<Record<Side, FighterId>>({ a: 'ember', b: 'tide' });
   const [error, setError] = useState<{ side: Side; text: string } | null>(null);
@@ -25,6 +25,8 @@ export function BattleForm({ years, defaultYear, names }: { years: number[]; def
   // Whoever the link names, or else whoever fought last.
   useEffect(() => {
     const { username, opponent } = recall();
+    const query = new URLSearchParams(window.location.search);
+    const names = { a: normalizeUsername(query.get('a') ?? ''), b: normalizeUsername(query.get('b') ?? '') };
     const known = { a: names.a ?? username, b: names.b ?? (names.a ? undefined : opponent) };
     for (const side of SIDES) {
       const input = inputs[side].current;
@@ -54,7 +56,10 @@ export function BattleForm({ years, defaultYear, names }: { years: number[]; def
     }
     if (sameLogin(logins.a, logins.b)) return refuse('b', 'Pick somebody else: nobody can fight themselves.');
     remember({ username: logins.a, opponent: logins.b });
-    startLeaving(() => router.push(battlePath(logins, { year: choice.year, fighters })));
+    startLeaving(async () => {
+      await Promise.all(SIDES.map((side) => warmYear(logins[side], choice.year)));
+      window.location.assign(battlePath(logins, { year: choice.year, fighters }));
+    });
   };
 
   const corner = (side: Side) => (

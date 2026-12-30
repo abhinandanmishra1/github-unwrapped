@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { sameLogin } from '../lib/params';
 import { battlePath } from '../lib/share';
@@ -10,7 +9,6 @@ import { recall, remember } from './memory';
 
 /** From one person's year straight into a fight with somebody else's. */
 export function ChallengeForm({ login, year, sample }: { login: string; year: number; sample: boolean }) {
-  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [leaving, startLeaving] = useTransition();
@@ -35,7 +33,10 @@ export function ChallengeForm({ login, year, sample }: { login: string; year: nu
       return;
     }
     remember({ username: login, opponent: read.login });
-    startLeaving(() => router.push(battlePath({ a: login, b: read.login }, { year, sample })));
+    startLeaving(async () => {
+      if (!sample) await warmYear(read.login, year);
+      window.location.assign(battlePath({ a: login, b: read.login }, { year, sample }));
+    });
   };
 
   return (

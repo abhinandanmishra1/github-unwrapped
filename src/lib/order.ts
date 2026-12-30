@@ -1,7 +1,10 @@
-// What the browser asks the server to render, and how it recognises the result later on.
+// What is to be filmed, and how a finished video is recognised later on.
 import type { Side } from './battle/duel';
 import type { FighterId } from './battle/fighters';
 import type { UnwrappedStats } from './stats/types';
+
+/** One person's year, or two people's as a fight. */
+export type Subject = { stats: UnwrappedStats } | { a: UnwrappedStats; b: UnwrappedStats; fighters: Record<Side, FighterId> };
 
 /** One video, in any of the four sizes. */
 export type Order = {
@@ -12,8 +15,8 @@ export type Order = {
   title: string;
   /** The page it was made on. */
   path: string;
-  /** Goes to POST /api/render, with the format. */
-  body: Record<string, unknown>;
+  subject: Subject;
+  muted: boolean;
 };
 
 /** cyrb53: a short, quick hash. Not for secrets. */
@@ -32,25 +35,26 @@ export function hash(text: string): string {
 
 const slug = (...parts: (string | number | false)[]) => parts.filter((part) => part !== false).join('-').toLowerCase();
 
-export function soloOrder(stats: UnwrappedStats, { muted, path }: { muted: boolean; path: string }): Order {
+export function soloOrder(stats: UnwrappedStats, { muted, path = '' }: { muted: boolean; path?: string }): Order {
   const { login, name, year, isSample } = stats;
   return {
     slug: slug(login, year, muted && 'muted', isSample && 'sample'),
     signature: hash(JSON.stringify(stats)),
     title: `${name}’s ${year} in code`,
     path,
-    body: { username: login, year, muted, sample: isSample },
+    subject: { stats },
+    muted,
   };
 }
 
-export function battleOrder(a: UnwrappedStats, b: UnwrappedStats, { fighters, muted, path }: { fighters: Record<Side, FighterId>; muted: boolean; path: string }): Order {
+export function battleOrder(a: UnwrappedStats, b: UnwrappedStats, { fighters, muted, path = '' }: { fighters: Record<Side, FighterId>; muted: boolean; path?: string }): Order {
   const sample = a.isSample || b.isSample;
   return {
     slug: slug(a.login, 'vs', b.login, a.year, 'battle', fighters.a, fighters.b, muted && 'muted', sample && 'sample'),
     signature: hash(JSON.stringify([a, b])),
     title: `${a.name} vs ${b.name}, ${a.year}`,
     path,
-    body: { username: a.login, opponent: b.login, fighters, year: a.year, muted, sample },
+    subject: { a, b, fighters },
+    muted,
   };
 }
-

@@ -1,14 +1,15 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { soloOrder } from '../lib/order';
 import { buildCaption, profilePath } from '../lib/share';
 import type { UnwrappedStats } from '../lib/stats/types';
 import { planMusic } from '../music/plan';
+import { moveTo } from './address';
 import { ChallengeForm } from './ChallengeForm';
 import { CharacterCard } from './CharacterCard';
+import { warmYear } from './lookup';
 import { recall, remember } from './memory';
 import { StatsSummary } from './StatsSummary';
 import { Studio } from './Studio';
@@ -18,8 +19,7 @@ import { useMusic } from './useMusic';
 const Preview = dynamic(() => import('./Preview'), { ssr: false, loading: () => <div className="screen screen-empty">Loading the film…</div> });
 
 /** One person's year. */
-export function PreviewStudio({ stats, years, siteUrl }: { stats: UnwrappedStats; years: number[]; siteUrl?: string }) {
-  const router = useRouter();
+export function PreviewStudio({ stats, years }: { stats: UnwrappedStats; years: number[] }) {
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(recall().sound ?? true), []);
 
@@ -31,12 +31,15 @@ export function PreviewStudio({ stats, years, siteUrl }: { stats: UnwrappedStats
 
   return (
     <Studio
-      home={{ href: '/', label: 'Another username' }}
+      home={{ href: '/', label: 'New film' }}
       title={`${name}’s ${year} in code`}
       year={year}
       years={years}
       logins={[login]}
-      onYear={(next) => router.push(profilePath(login, { year: next, sample }))}
+      onYear={async (next) => {
+        if (!sample) await warmYear(login, next);
+        moveTo(profilePath(login, { year: next, sample }));
+      }}
       sampleNote={sample ? `Sample data: these numbers are made up, not @${login}’s.` : null}
       order={order}
       sound={{
@@ -48,8 +51,7 @@ export function PreviewStudio({ stats, years, siteUrl }: { stats: UnwrappedStats
         about: `The music is composed from ${sample ? 'the sample' : `@${login}’s`} year: every month, mission and streak day is in it.`,
       }}
       caption={buildCaption(stats)}
-      siteUrl={siteUrl}
-      screen={(format) => <Preview stats={stats} format={format} muted={!sound} music={music} siteUrl={siteUrl} />}
+      screen={(format, onPlaying) => <Preview stats={stats} format={format} muted={!sound} music={music} onPlaying={onPlaying} />}
     >
       <CharacterCard stats={stats} />
       <ChallengeForm login={login} year={year} sample={sample} />

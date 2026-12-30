@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "github-unwrapped",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The site's own address. Its domain has to be on the same Cloudflare account.
+  "routes": [{ "pattern": "unwrapped.abhinandanmishra.in", "custom_domain": true }],
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // Only these cost a request; everything else is served as a file, free and without limit.
+    "run_worker_first": ["/api/*", "/u/*", "/vs/*"]
+  },
+  "observability": { "enabled": true }
+}
