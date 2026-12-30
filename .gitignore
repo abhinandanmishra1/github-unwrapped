@@ -1,0 +1,9 @@
+node_modules
+.next
+.cache
+out
+.superpowers/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example

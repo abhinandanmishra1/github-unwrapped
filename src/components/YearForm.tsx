@@ -1,0 +1,47 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
+import { profilePath } from '../lib/share';
+import { NameField, readName, YearField } from './fields';
+import { recall, remember } from './memory';
+
+/** One username, one film. */
+export function YearForm({ years, defaultYear }: { years: number[]; defaultYear: number }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState('');
+  const [leaving, startLeaving] = useTransition();
+
+  // Whoever was looked up last.
+  useEffect(() => {
+    if (input.current && !input.current.value) input.current.value = recall().username ?? '';
+  }, []);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const year = Number(new FormData(event.currentTarget).get('year'));
+    const read = readName(input.current, 'Type a GitHub username first.');
+    if ('problem' in read) {
+      setError(read.problem);
+      input.current?.focus();
+      return;
+    }
+    remember({ username: read.login });
+    startLeaving(() => router.push(profilePath(read.login, { year })));
+  };
+
+  return (
+    // The video's code is on its way while the name is still being typed.
+    <form className="ask" onSubmit={submit} onFocus={() => void import('./Preview').catch(() => {})} noValidate>
+      <NameField name="username" label="GitHub username" placeholder="octocat" input={input} error={error ? 'year-error' : undefined} onEdit={() => error && setError('')} />
+      <YearField years={years} defaultYear={defaultYear} />
+      <button className="button button-big" type="submit" disabled={leaving}>
+        {leaving ? 'Reading the year…' : 'Make my film'}
+      </button>
+      <p className="field-error" id="year-error" role="alert">
+        {error}
+      </p>
+    </form>
+  );
+}

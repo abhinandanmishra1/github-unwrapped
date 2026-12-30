@@ -1,0 +1,10 @@
+.git
+.next
+.cache
+.env*
+node_modules
+out
+docs
+**/*.test.ts
+**/*.test.tsx
+*.tsbuildinfo

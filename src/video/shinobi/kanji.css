@@ -1,0 +1,50 @@
+/* Brush kanji for the crests. The package splits its 7.9 MB into 123 subsets; these are the ones that
+   hold 火 風 水 雷 土 忍, each limited to that character. */
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-5.woff2) format('woff2');
+  unicode-range: U+6C34;
+}
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-8.woff2) format('woff2');
+  unicode-range: U+571F;
+}
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-9.woff2) format('woff2');
+  unicode-range: U+98A8;
+}
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-11.woff2) format('woff2');
+  unicode-range: U+706B;
+}
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-30.woff2) format('woff2');
+  unicode-range: U+5FCD;
+}
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal-38.woff2) format('woff2');
+  unicode-range: U+96F7;
+}
