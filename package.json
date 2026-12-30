@@ -1,0 +1,40 @@
+{
+  "name": "github-unwrapped",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Your year on GitHub as a 30-second ninja film",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "studio": "remotion studio src/video/index.ts",
+    "render": "tsx scripts/render.ts",
+    "compose": "tsx scripts/compose-sample.ts"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "dependencies": {
+    "@fontsource/kaisei-tokumin": "^6.0.1",
+    "@fontsource/reggae-one": "^6.0.1",
+    "@fontsource/yuji-boku": "^6.0.1",
+    "@remotion/bundler": "4.0.552",
+    "@remotion/player": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.552",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.18",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
