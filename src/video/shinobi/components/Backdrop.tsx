@@ -1,6 +1,6 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import { seeded } from '../../random';
-import { sceneStart } from '../../timeline';
+import { sceneStart, YEAR_FRAMES } from '../../timeline';
 import { ridgeLine } from '../geometry';
 import { glowSprite, hazeBand, inkRidge, mix, paintLayer, paperGrain, tint, type Ctx } from '../ink';
 import { cedar, pagoda, pine } from '../scenery';
@@ -176,7 +176,7 @@ function drawBackdrop(ctx: Ctx, layers: Layers, w: number, h: number, frame: num
   const travel = w * (BLEED - 1);
   for (const [i, ridge] of layers.ridges.entries()) {
     // One slow pan over the whole video, plus a gentle rise at the start.
-    const pan = (frame / 900) * travel * ridge.depth;
+    const pan = (frame / YEAR_FRAMES) * travel * ridge.depth;
     const settle = interpolate(frame, [0, 34], [unit * 0.05 * ridge.depth, 0], { extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
     ctx.drawImage(ridge.canvas, -pan, ridge.top + settle);
     if (i < 3) drift(i % 2 === 0 ? -0.22 : 0.3, h * RIDGES[i].base + settle, 0.75);

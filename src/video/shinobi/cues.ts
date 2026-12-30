@@ -13,10 +13,10 @@ export const CUES = {
   missionStamps: [30, 53, 75, 98, 120].map((offset) => missions + offset),
   /** The ninja starts to run: the accelerating drum roll begins. */
   dashStart: technique,
-  /** The roll cuts to near silence, a third of a second before the release. */
-  breath: technique + 65,
+  /** The run is over: power gathers for four beats, and the music builds without a break. */
+  gather: technique + 90,
   /** The technique goes off: the biggest hit of the piece. */
-  techniqueRelease: technique + 75,
+  techniqueRelease: technique + 130,
   /** One rising note per rank, evenly spaced so that the stamp lands as the eighth. */
   rankClimb: [3, 10, 17, 24, 31, 38, 45].map((offset) => promotion + offset),
   /** The final rank is stamped: gong and last chord. */

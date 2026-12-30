@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import score from '../../scripts/shinobi-music.json';
-import { hash } from '../lib/order';
 import type { MusicPlan } from '../music/plan';
-import { savedMusic, saveMusic } from './library';
+import { composed } from './composing';
 
 export type Music = { state: 'off' | 'composing' | 'failed' } | { state: 'ready'; url: string };
 
@@ -20,30 +18,18 @@ export function useMusic(plan: MusicPlan, wanted: boolean): Music {
   useEffect(() => {
     if (!asked) return;
     let url = '';
-    let worker: Worker | undefined;
     let stale = false;
     setMusic({ state: 'composing' });
-    // The score's own fingerprint is in the name, so that new code composes anew.
-    const id = hash(score.score + JSON.stringify(plan));
-    const play = (wav: ArrayBuffer) => {
-      url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
-      setMusic({ state: 'ready', url });
-    };
-    void savedMusic(id).then((kept) => {
-      if (stale) return;
-      if (kept) return play(kept);
-      worker = new Worker(new URL('./music.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-        play(data);
-        void saveMusic(id, data);
-        worker?.terminate();
-      };
-      worker.onerror = () => setMusic({ state: 'failed' });
-      worker.postMessage(plan);
-    });
+    composed(plan).then(
+      (wav) => {
+        if (stale) return;
+        url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+        setMusic({ state: 'ready', url });
+      },
+      () => !stale && setMusic({ state: 'failed' }),
+    );
     return () => {
       stale = true;
-      worker?.terminate();
       if (url) URL.revokeObjectURL(url);
     };
   }, [asked, plan]);

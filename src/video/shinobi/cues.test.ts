@@ -4,8 +4,8 @@ import { CUES } from './cues';
 
 describe('CUES', () => {
   it('puts the two big hits on their agreed frames', () => {
-    expect(CUES.techniqueRelease).toBe(705);
-    expect(CUES.rankStamp).toBe(832);
+    expect(CUES.techniqueRelease).toBe(760);
+    expect(CUES.rankStamp).toBe(892);
   });
 
   it('keeps every cue inside its own scene, in order', () => {
@@ -20,7 +20,7 @@ describe('CUES', () => {
     };
     inside('scroll', [CUES.scrollOpen]);
     inside('missions', CUES.missionStamps);
-    inside('technique', [CUES.dashStart, CUES.breath, CUES.techniqueRelease]);
+    inside('technique', [CUES.dashStart, CUES.gather, CUES.techniqueRelease]);
     inside('promotion', [...CUES.rankClimb, CUES.rankStamp]);
   });
 

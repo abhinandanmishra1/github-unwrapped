@@ -45,15 +45,10 @@ export function sharePercent(share: number): string {
   return percent === 0 && share > 0 ? '<1%' : `${percent}%`;
 }
 
-/** The headline over the map, for the number of villages somebody has written code in. */
-export function villagesTitle(count: number): string {
-  if (count === 0) return 'Five villages, one of them home';
-  if (count === 1) return 'One village holds your code';
-  return `${['Two', 'Three', 'Four', 'Five'][count - 2]} villages hold your code`;
-}
-
-/** "Go, Dart +3": the first `max` names and a count of the others. */
-export function languageList(names: string[], max: number): string {
-  const rest = names.length - max;
-  return names.slice(0, max).join(', ') + (rest > 0 ? ` +${rest}` : '');
+/** The headline over the map, for the number of languages on it. */
+export function languagesTitle(count: number): string {
+  if (count === 0) return 'Your languages are still ahead';
+  if (count === 1) return 'Your code speaks one language';
+  if (count >= 5) return 'Your top five languages';
+  return `Your code speaks ${['two', 'three', 'four'][count - 2]} languages`;
 }

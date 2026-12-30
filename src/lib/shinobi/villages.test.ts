@@ -10,14 +10,14 @@ const TABLE: Record<VillageId, string[]> = {
 };
 
 describe('VILLAGES', () => {
-  it('lists the five villages of the spec', () => {
-    const rows = Object.values(VILLAGES).map((v) => [v.id, v.name, v.element, v.kanji, v.kage, v.technique]);
+  it('lists the five villages', () => {
+    const rows = Object.values(VILLAGES).map((v) => [v.id, v.element, v.kanji, v.kage, v.technique]);
     expect(rows).toEqual([
-      ['leaf', 'Hidden Leaf', 'Fire', '火', 'Hokage', 'Fire Style: Merge Inferno'],
-      ['sand', 'Hidden Sand', 'Wind', '風', 'Kazekage', 'Wind Style: Spiral Refactor'],
-      ['mist', 'Hidden Mist', 'Water', '水', 'Mizukage', 'Water Style: Pull Request Dragon'],
-      ['cloud', 'Hidden Cloud', 'Lightning', '雷', 'Raikage', 'Lightning Style: Thousand Pushes'],
-      ['stone', 'Hidden Stone', 'Earth', '土', 'Tsuchikage', 'Earth Style: Monolith Wall'],
+      ['leaf', 'Fire', '火', 'Hokage', 'Fire Style: Merge Inferno'],
+      ['sand', 'Wind', '風', 'Kazekage', 'Wind Style: Spiral Refactor'],
+      ['mist', 'Water', '水', 'Mizukage', 'Water Style: Pull Request Dragon'],
+      ['cloud', 'Lightning', '雷', 'Raikage', 'Lightning Style: Thousand Pushes'],
+      ['stone', 'Earth', '土', 'Tsuchikage', 'Earth Style: Monolith Wall'],
     ]);
   });
 

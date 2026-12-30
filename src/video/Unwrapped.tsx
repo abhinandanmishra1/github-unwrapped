@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { AbsoluteFill, Sequence } from 'remotion';
+import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion';
 import type { FormatId } from '../lib/formats';
 import type { UnwrappedStats } from '../lib/stats/types';
 import { SampleBadge } from './components/SampleBadge';
@@ -13,7 +13,7 @@ import { Technique } from './shinobi/scenes/Technique';
 import { TrainingPath } from './shinobi/scenes/TrainingPath';
 import { Villages } from './shinobi/scenes/Villages';
 import { Soundtrack } from './shinobi/Soundtrack';
-import { sceneWindow, TIMELINE, type SceneId } from './timeline';
+import { CROSSFADE_FRAMES, sceneStart, sceneWindow, TIMELINE, type SceneId } from './timeline';
 
 export type UnwrappedProps = {
   stats: UnwrappedStats;
@@ -35,11 +35,19 @@ const SCENES: Record<SceneId, ComponentType<UnwrappedProps>> = {
   promotion: Promotion,
 };
 
+/** These paint the whole frame themselves once they have faded in: the backdrop is not seen, and slow to draw. */
+const COVERED = [
+  { from: sceneStart('villages') + CROSSFADE_FRAMES, until: sceneStart('missions') },
+  { from: sceneStart('technique') + CROSSFADE_FRAMES, until: sceneStart('promotion') },
+];
+
 /** One person's year. */
 export function Unwrapped(props: UnwrappedProps) {
+  const frame = useCurrentFrame();
+  const covered = COVERED.some(({ from, until }) => frame >= from && frame <= until);
   return (
     <AbsoluteFill>
-      <Backdrop seed={props.stats.login} />
+      {!covered && <Backdrop seed={props.stats.login} />}
       {/* Each scene stays mounted CROSSFADE_FRAMES into the next, which fades in over it. */}
       {TIMELINE.map(({ id }) => {
         const Scene = SCENES[id];

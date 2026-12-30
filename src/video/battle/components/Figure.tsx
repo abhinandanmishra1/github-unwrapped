@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { Fighter, Headgear, Weapon } from '../../../lib/battle/fighters';
 import { Limb, reach, type Joint } from '../../shinobi/components/Ninja';
 import { mix } from '../../shinobi/ink';
+import { spill } from '../../spill';
 import { ink } from '../../shinobi/theme';
 import type { Pose } from '../poses';
 
@@ -267,8 +268,10 @@ export function Figure({ fighter, pose, size, time, weaponScale = 1, flat }: Fig
     />
   );
 
+  // Long weapons, and more so the giant ones, reach far outside.
+  const box = spill(size, [0, 0, 200], 0.6 * Math.max(weaponScale, 1));
   return (
-    <svg width={size} height={size} viewBox="0 0 200 200" style={{ display: 'block', overflow: 'visible', filter: flat }}>
+    <svg {...box} style={{ ...box.style, filter: flat }}>
       {PAIRED.includes(fighter.weapon) && weapon(backHand, pose.weapon - 26, 'back')}
       {arm(0)}
       {coat}

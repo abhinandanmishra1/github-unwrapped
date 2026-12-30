@@ -391,3 +391,36 @@ export function shamisen(note: number, seconds: number, velocity: number, seed: 
   }
   return string;
 }
+
+/** Two hardwood blocks struck together, as before a play begins: dry, warm and quickly gone. */
+export function clapper(velocity: number, seed: string): Float32Array {
+  const random = noise(seed);
+  const knock = new Biquad('bandpass', 1500, 1.2);
+  const root = 880 * (1 + 0.03 * random());
+  const partials = [
+    [1, 0.62, 0.05],
+    [1.83, 0.34, 0.032],
+    [2.71, 0.12, 0.018],
+  ].map(([ratio, level, decay]) => ({ step: (root * ratio) / SAMPLE_RATE, level, fall: fall(decay) }));
+  return render(0.34, (t, i) => {
+    let wood = 0;
+    for (const p of partials) {
+      wood += sine(p.step * i) * p.level;
+      p.level *= p.fall;
+    }
+    return (wood + knock.run(random()) * 0.7 * Math.exp(-t / 0.007)) * velocity * smooth(t / 0.0018);
+  });
+}
+
+/** A hand drum with laced heads: squeezing the cords bends each note upwards, "pon". */
+export function handDrum(note: number, velocity: number, seed: string): Float32Array {
+  const hiss = noise(seed);
+  const palm = new Biquad('bandpass', 700, 0.9);
+  const hz = midiToHz(note);
+  let phase = 0;
+  return render(0.6, (t) => {
+    phase += (hz * (0.8 + 0.2 * smooth(t / 0.075))) / SAMPLE_RATE;
+    const skin = sine(phase) * Math.exp(-t / 0.13) + 0.3 * sine(phase * 2.01) * Math.exp(-t / 0.06) + 0.1 * sine(phase * 3.02) * Math.exp(-t / 0.03);
+    return (skin + palm.run(hiss()) * 0.8 * Math.exp(-t / 0.012)) * velocity * smooth(t / 0.003);
+  });
+}

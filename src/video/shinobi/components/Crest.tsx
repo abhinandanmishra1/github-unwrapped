@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { VILLAGES, type VillageId } from '../../../lib/shinobi/villages';
 import { seeded } from '../../random';
+import { spill } from '../../spill';
 import { ink } from '../theme';
 
 type CrestProps = {
@@ -37,7 +38,7 @@ export function Crest({ village, size, tone = 'lit' }: CrestProps) {
   const fill = seal ? ink.colors.vermilion : tone === 'lit' ? colors.primary : '#26314a';
   const glyph = seal ? ink.colors.washi : tone === 'lit' ? '#fffaf0' : '#8e9ab0';
   return (
-    <svg width={size} height={size} viewBox="-50 -50 100 100" style={{ display: 'block', overflow: 'visible', flexShrink: 0 }}>
+    <svg {...spill(size, [-50, -50, 100], 0.2)}>
       <path d={edge} fill={fill} />
       {!seal && <path d={edge} fill="none" stroke={tone === 'lit' ? colors.glow : '#5d6a83'} strokeWidth={2.4} transform="scale(0.9)" />}
       {seal && <path d={edge} fill="none" stroke={glyph} strokeWidth={2.6} transform="scale(0.88)" />}

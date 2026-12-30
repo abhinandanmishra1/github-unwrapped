@@ -1,17 +1,15 @@
-// Plays a score: 30 seconds at 180 beats a minute, in E minor or a key close to it, ending on a
+// Plays a score: about half a minute at 180 beats a minute, in E minor or a key close to it, ending on a
 // hopeful G major. A bamboo flute carries our own tune over shamisen, koto and fast drums, and every
 // jump, stamp and blow on screen is heard on the frame it happens.
 // Pure: runs in a browser worker for the preview and in Node for the MP4, with the same result.
-import { DURATION_IN_FRAMES, FPS } from '../lib/formats';
 import { seeded } from '../video/random';
 import { Biquad, curve, limit, Mixer, SAMPLE_RATE, smooth } from './dsp';
-import { bambooFlute, bass, bell, choir, clash, don, ELEMENTS, gong, inhale, koto, pad, shamisen, shime, tap, whoosh, type FluteNote } from './instruments';
+import { bambooFlute, bass, bell, choir, clapper, clash, don, ELEMENTS, gong, handDrum, inhale, koto, pad, shamisen, shime, tap, whoosh, type FluteNote } from './instruments';
+import type { VillageId } from '../lib/shinobi/villages';
 import type { ChordName, MusicPlan, Section, Sound } from './plan';
-import { shout } from './voices';
 
 export type Track = { sampleRate: number; left: Float32Array; right: Float32Array };
 
-const LENGTH = DURATION_IN_FRAMES / FPS;
 const BEAT = 1 / 3;
 const STEP = BEAT / 4;
 const G5 = 79;
@@ -41,24 +39,28 @@ const RIPPLES = [
   [2, 4, 3, 5, 4, 5],
 ];
 
+/** The tune's own five notes, E G A B D, over two octaves and a bit. */
+const SCALE = [64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91, 93] as const;
+/** Each village's figure, as steps of the scale. All of them end higher than they began. */
+const MOTIFS: Record<VillageId, readonly number[]> = { leaf: [3, 5, 8], sand: [5, 4, 7], mist: [4, 6, 8], cloud: [6, 7, 9], stone: [2, 5, 7] };
+
 /** Average level aimed for, as RMS above 100 Hz, and the ceiling: AAC can overshoot by a decibel or so. */
 const TARGET_RMS = 0.175;
 const CEILING = 0.8;
 
 const FADERS = {
   flute: 0.42, octave: 0.13, koto: 0.26, shamisen: 0.3, pad: 0.1, bass: 0.26, don: 0.62, shime: 0.19, ka: 0.17,
-  tap: 0.24, clash: 0.3, whoosh: 0.42, bell: 0.13, choir: 0.5, shout: 2.2, element: 0.42, gong: 0.3,
+  tap: 0.24, clash: 0.3, whoosh: 0.42, bell: 0.13, choir: 0.5, clapper: 0.72, hand: 0.58, element: 0.42, gong: 0.3,
 };
 
 class Band {
-  readonly mix = new Mixer(LENGTH);
-  /** The crew's voices, kept apart so that the band can step back for them. */
-  readonly voices = new Mixer(LENGTH);
+  readonly mix: Mixer;
   readonly random: () => number;
   private readonly takes = new Map<string, Float32Array>();
   private count = 0;
 
   constructor(readonly plan: MusicPlan) {
+    this.mix = new Mixer(plan.length);
     this.random = seeded(`band:${plan.seed}`);
   }
 
@@ -87,9 +89,9 @@ class Band {
     this.mix.add(this.take('tap', level, tap, 4), { at, pan, gain: fader, room: 0.3 });
   }
 
-  string(at: number, note: number, level: number, pan: number, length = 1.1): void {
+  string(at: number, note: number, level: number, pan: number, length = 1.1, gain = 1): void {
     const pitch = note + this.plan.key;
-    this.mix.add(this.take(`koto${pitch}/${length}`, level, (v, seed) => koto(pitch, length, v, seed), 2), { at, pan, gain: FADERS.koto, room: 0.32 });
+    this.mix.add(this.take(`koto${pitch}/${length}`, level, (v, seed) => koto(pitch, length, v, seed), 2), { at, pan, gain: FADERS.koto * gain, room: 0.32 });
   }
 
   shamisen(at: number, note: number, level: number, pan: number): void {
@@ -119,26 +121,41 @@ class Band {
 
   flute(notes: readonly FluteNote[]): void {
     const played = notes.map((note) => ({ ...note, note: note.note + this.plan.key }));
-    this.mix.add(bambooFlute(played, LENGTH, this.plan.seed), { at: 0, gain: FADERS.flute, room: 0.36 });
+    this.mix.add(bambooFlute(played, this.plan.length, this.plan.seed), { at: 0, gain: FADERS.flute, room: 0.36 });
     const low = played.map((note) => ({ ...note, note: note.note - 12, grace: 0 }));
-    this.mix.add(bambooFlute(low, LENGTH, `${this.plan.seed}/low`), { at: 0.01, pan: -0.35, gain: FADERS.octave, room: 0.5 });
+    this.mix.add(bambooFlute(low, this.plan.length, `${this.plan.seed}/low`), { at: 0.01, pan: -0.35, gain: FADERS.octave, room: 0.5 });
+  }
+
+  /** A village's own figure, thrown off by koto and bells: three quick notes, the last left to ring. */
+  flourish(at: number, motif: VillageId, level: number, pan: number, lift = 0, rich = false): void {
+    MOTIFS[motif].forEach((step, i, all) => {
+      const last = i === all.length - 1;
+      const note = SCALE[step + lift];
+      const time = at + i * STEP;
+      this.string(time, note, level * (last ? 1 : 0.8), pan, last ? 1.6 : 0.8, 1.4);
+      if (rich) this.string(time, note + 12, level * 0.6, -pan, 1.1);
+      this.mix.add(bell(note + 12 + this.plan.key, last ? 1.8 : 0.7, level * (last ? 1 : 0.55)), { at: time, pan: pan * 0.6, gain: FADERS.bell * 1.5, room: 0.5 });
+    });
   }
 
   /** Plays one of the things that happen on screen. */
   play(sound: Sound): void {
     const { at, level, pan = 0 } = sound;
-    const { key, bright, seed } = this.plan;
-    const place = (made: Float32Array, gain: number, room: number) => this.mix.add(made, { at, pan, gain, room });
+    const { key, bright } = this.plan;
+    const place = (made: Float32Array, gain: number, room: number, later = 0, side = pan) => this.mix.add(made, { at: at + later, pan: side, gain, room });
     switch (sound.kind) {
-      case 'shout': {
-        const { word, crowd, lift = 0 } = sound;
-        const take = this.count++ % 2;
-        const id = `shout/${word}/${crowd}/${lift}/${take}`;
-        let made = this.takes.get(id);
-        if (!made) this.takes.set(id, (made = shout({ word, level: 1, crowd, bright, lift, seed: `${seed}/${id}` })));
-        this.voices.add(made, { at, pan, gain: FADERS.shout * level, room: 0.3 });
-        return;
+      case 'clapper':
+        return place(this.take('clapper', level, clapper, 4), FADERS.clapper, 0.4);
+      case 'hand': {
+        // Everybody's drum is laced a little tighter or looser.
+        const note = 55 + Math.round(bright * 6) + (sound.lift ?? 0);
+        return place(this.take(`hand${note}`, level, (v, own) => handDrum(note, v, own), 2), FADERS.hand, 0.3);
       }
+      case 'flourish':
+        return this.flourish(at, sound.motif, level, pan, sound.lift, sound.rich);
+      case 'sparkle':
+        for (let i = 0; i < 9; i++) place(bell(SCALE[SCALE.length - 1 - i] + key, 1.5, level * (1 - i * 0.07)), FADERS.bell, 0.6, i * 0.055, i % 2 === 0 ? -0.6 : 0.6);
+        return;
       case 'don':
         return this.don(at, level, sound.size, pan);
       case 'tap':
@@ -154,18 +171,16 @@ class Band {
       case 'ohh':
         return this.choir(at, sound.length, sound.chord, level, 0.05);
       case 'gong':
-        return place(gong(sound.note + key, Math.min(LENGTH - at, 5), this.seed('gong')), FADERS.gong * level, 0.4);
+        return place(gong(sound.note + key, Math.min(this.plan.length - at, 5), this.seed('gong')), FADERS.gong * level, 0.4);
       case 'element':
         return this.wide((own) => ELEMENTS[sound.village](level > 0.7 ? 3 : 1.2, own), 'element', at, FADERS.element * level, 0.8, 0.4);
     }
   }
 }
 
-/** The end of a section in seconds: the next one, or the breath, or home. */
-function sectionEnd({ sections, breath, home }: MusicPlan, index: number): number {
-  const next = sections[index + 1] ? sections[index + 1].from * BEAT : home;
-  const from = sections[index].from * BEAT;
-  return from < breath.from && next > breath.from ? breath.from : next;
+/** The end of a section in seconds: the next one, or home. */
+function sectionEnd({ sections, home }: MusicPlan, index: number): number {
+  return sections[index + 1] ? sections[index + 1].from * BEAT : home;
 }
 
 function playFlute(band: Band): void {
@@ -174,22 +189,49 @@ function playFlute(band: Band): void {
   plan.sections.forEach((section, index) => {
     let at = section.from * BEAT;
     const end = sectionEnd(plan, index);
+    // Into and out of the build the player does not stop for air: nothing may break the swell.
+    const joined = section.build || plan.sections[index + 1]?.build;
     section.tune.forEach(([note, beats], i) => {
       const last = i === section.tune.length - 1;
       const length = Math.min(beats * BEAT, end - at);
       if (length <= 0.02) return;
       // Taps from the note above come and go with the player.
       const grace = beats >= 1 && random() < 0.4 ? 2 : 0;
-      notes.push({ at, length: last ? end - at : length, note, level: 0.9 + 0.1 * section.drive, grace, breath: last && index < plan.sections.length - 1 });
+      notes.push({ at, length: last ? end - at : length, note, level: 0.9 + 0.1 * section.drive, grace, breath: last && index < plan.sections.length - 1 && !joined });
       at += beats * BEAT;
     });
   });
-  notes.push({ at: plan.home, length: LENGTH - plan.home, note: G5, level: 1 });
+  notes.push({ at: plan.home, length: plan.length - plan.home, note: G5, level: 1 });
   band.flute(notes);
+}
+
+/** A swell to the release: a drum roll, plucked strings and voices, all rising together, never pausing. */
+function playBuild(band: Band, section: Section, until: number): void {
+  const start = section.from * BEAT;
+  const length = until - start;
+  const [chord] = section.chords[0];
+  const { bass: root, strings } = CHORDS[chord];
+  band.pad(start, length, chord, 1.3);
+  band.choir(start, length + 0.1, chord, 0.75, length * 0.85);
+  band.mix.add(inhale(length, `${band.plan.seed}/inhale`), { at: start, gain: 0.42, room: 0.2 });
+  const steps = Math.round(length / STEP);
+  for (let i = 0; i < steps; i++) {
+    const near = i / (steps - 1);
+    const at = Math.max(0, start + i * STEP + (band.random() - 0.5) * 0.005);
+    // Eighths at first, then every sixteenth.
+    if (i % 2 === 0 || near > 0.45) {
+      band.don(at, (i % 4 === 0 ? 0.6 : 0.36) + 0.34 * near, 1.5 - 0.4 * near, i % 2 === 0 ? -0.3 : 0.3);
+      band.shamisen(at, strings[Math.min(Math.floor(near * 4) + (i % 4 === 2 ? 2 : i % 2), 5)] + 12, 0.6 + 0.35 * near, -0.32);
+    }
+    band.shime(at, (i % 4 === 0 ? 0.7 : 0.4) + 0.3 * near);
+    if (i % 2 === 1) band.string(at, strings[Math.min(1 + Math.floor(near * 5), 5)] + 12, 0.45 + 0.35 * near, 0.4, 0.8);
+    if (i % 2 === 0) band.bass(at, 2 * STEP, root, 0.7 + 0.3 * near);
+  }
 }
 
 /** Drums, strings and bass under one section. */
 function playSection(band: Band, section: Section, until: number): void {
+  if (section.build) return playBuild(band, section, until);
   const { plan, random } = band;
   const groove = GROOVES[plan.groove];
   const riff = RIFFS[plan.riff];
@@ -242,31 +284,24 @@ function playSection(band: Band, section: Section, until: number): void {
   }
 }
 
-/** Lays the voices over the band, which dips under each shout and comes straight back. */
-function mixVoices({ mix, voices, plan }: Band): void {
-  const dips = plan.sounds.flatMap((sound) => (sound.kind === 'shout' ? [{ at: sound.at, length: sound.word === 'hup' ? 0.13 : sound.word === 'haaa' ? 0.9 : 0.34, depth: 0.42 * Math.min(1, sound.level + 0.15) }] : []));
-  const under = (t: number) => dips.reduce((gain, { at, length, depth }) => Math.min(gain, 1 - depth * smooth((t - at + 0.02) / 0.03) * smooth((at + length + 0.12 - t) / 0.12)), 1);
-  // Worked out every few milliseconds and joined up: there are far more samples than dips.
-  const points: [number, number][] = Array.from({ length: Math.ceil(LENGTH / 0.005) + 1 }, (_, i) => [i * 0.005, under(i * 0.005)]);
-  mix.scale(curve(points));
-  mix.pour(voices, () => 1);
-}
-
-/** Evens out loudness between people, shapes the held breath and the big hits, and fades to silence. */
-function master({ left, right }: Mixer, { breath, hits, home }: MusicPlan): void {
+/** Evens out loudness between people, shapes the big hits, and fades to silence. */
+function master({ left, right }: Mixer, plan: MusicPlan): void {
+  const { length, hits, home, sections } = plan;
   const points: [number, number][] = [[0, 0.92], [4, 1]];
   for (const hit of hits) {
-    if (hit === breath.until) points.push([breath.from, 1.05], [breath.from + 0.12, 0.12], [hit - 0.012, 0.07], [hit - 0.002, 1.12], [hit + 1, 1.04]);
-    // The band draws back for an instant, so that the hit lands in a gap.
+    const build = sections.find((section, i) => section.build && Math.abs(sectionEnd(plan, i) - hit) < 0.01);
+    // A build swells right up to its hit.
+    if (build) points.push([build.from * BEAT, 0.9], [hit - 0.07, 1.04], [hit - 0.015, 0.8], [hit - 0.002, 1.14], [hit + 1, 1.04]);
+    // Elsewhere the band draws back for an instant, so that the hit stands out.
     else points.push([hit - 0.14, 1.02], [hit - 0.02, 0.5], [hit - 0.002, 1.1], [hit + 0.5, 1.02]);
   }
   const shape = curve(points.sort(([a], [b]) => a - b));
-  const fade = LENGTH - Math.min(1.5, LENGTH - home);
+  const fade = length - Math.min(1.5, length - home);
   const channels = [left, right].map((x) => ({ x, rumble: new Biquad('highpass', 32), bite: new Biquad('highpass', 3000), heard: new Biquad('highpass', 100) }));
   let sum = 0;
   for (let i = 0; i < left.length; i++) {
     const t = i / SAMPLE_RATE;
-    const gain = shape(t) * smooth((LENGTH - t) / (LENGTH - fade)) * smooth(t / 0.01);
+    const gain = shape(t) * smooth((length - t) / (length - fade)) * smooth(t / 0.01);
     for (const { x, rumble, bite, heard } of channels) {
       const clean = rumble.run(x[i]);
       // A gentle shelf takes the edge off the top.
@@ -279,49 +314,18 @@ function master({ left, right }: Mixer, { breath, hits, home }: MusicPlan): void
   limit(left, right, CEILING);
 }
 
-/** The work in slices of a fraction of a second, ending with the finished track. */
-function* composing(plan: MusicPlan): Generator<void, Track> {
+export function compose(plan: MusicPlan): Track {
   const band = new Band(plan);
   playFlute(band);
-  yield;
-  for (const [index, section] of plan.sections.entries()) {
-    playSection(band, section, sectionEnd(plan, index));
-    yield;
-  }
+  plan.sections.forEach((section, index) => playSection(band, section, sectionEnd(plan, index)));
   // Home: the last chord rings under everything.
-  band.pad(plan.home, LENGTH - plan.home, 'G', 1.3);
-  band.bass(plan.home, LENGTH - plan.home, CHORDS.G.bass, 1);
+  band.pad(plan.home, plan.length - plan.home, 'G', 1.3);
+  band.bass(plan.home, plan.length - plan.home, CHORDS.G.bass, 1);
   [55, 62, 67, 71, 74, 79, 83].forEach((note, i) => band.string(plan.home + i * 0.028, note, 0.85, i * 0.15 - 0.45, 2.1));
-  band.mix.add(inhale(1.6, `${plan.seed}/inhale`), { at: plan.breath.from - 1.6, gain: 0.3, room: 0.2 });
-  yield;
-  for (const [i, sound] of plan.sounds.entries()) {
-    band.play(sound);
-    if (i % 8 === 7) yield;
-  }
-  yield;
-  mixVoices(band);
+  for (const sound of plan.sounds) band.play(sound);
   band.mix.addReverb(1.9);
-  yield;
   master(band.mix, plan);
   return { sampleRate: SAMPLE_RATE, left: band.mix.left, right: band.mix.right };
-}
-
-export function compose(plan: MusicPlan): Track {
-  const work = composing(plan);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-  }
-}
-
-/** The same, letting the server answer other requests between slices. */
-export async function composeGently(plan: MusicPlan): Promise<Track> {
-  const work = composing(plan);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
 }
 
 /** 16-bit stereo WAV. */

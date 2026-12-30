@@ -1,9 +1,11 @@
 import { Composition } from 'remotion';
-import { DURATION_IN_FRAMES, FORMATS, FPS, type FormatId } from '../lib/formats';
+import { FORMATS, FPS, type FormatId } from '../lib/formats';
 import { sampleRival, sampleStats } from '../lib/sample';
 import { Battle } from './battle/Battle';
+import { BATTLE_FRAMES } from './battle/timing';
 import './fonts';
 import { DEFAULT_SITE_URL } from './text';
+import { YEAR_FRAMES } from './timeline';
 import { Unwrapped } from './Unwrapped';
 
 const siteUrl = DEFAULT_SITE_URL;
@@ -14,10 +16,10 @@ export function RemotionRoot() {
     <>
       {(Object.keys(FORMATS) as FormatId[]).map((format) => {
         const { width, height } = FORMATS[format];
-        const size = { width, height, fps: FPS, durationInFrames: DURATION_IN_FRAMES };
+        const size = { width, height, fps: FPS };
         return [
-          <Composition key={`year-${format}`} id={`year-${format}`} component={Unwrapped} {...size} defaultProps={{ stats: sampleStats(2026), format, siteUrl }} />,
-          <Composition key={`battle-${format}`} id={`battle-${format}`} component={Battle} {...size} defaultProps={{ a: sampleStats(2026, 'mona'), b: sampleRival(2026, 'ada'), fighters: { a: 'ember', b: 'tide' }, format, siteUrl }} />,
+          <Composition key={`year-${format}`} id={`year-${format}`} component={Unwrapped} durationInFrames={YEAR_FRAMES} {...size} defaultProps={{ stats: sampleStats(2026), format, siteUrl }} />,
+          <Composition key={`battle-${format}`} id={`battle-${format}`} component={Battle} durationInFrames={BATTLE_FRAMES} {...size} defaultProps={{ a: sampleStats(2026, 'mona'), b: sampleRival(2026, 'ada'), fighters: { a: 'ember', b: 'tide' }, format, siteUrl }} />,
         ];
       })}
     </>

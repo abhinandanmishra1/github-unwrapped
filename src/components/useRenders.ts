@@ -4,20 +4,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FORMATS, type FormatId } from '../lib/formats';
 import type { Order } from '../lib/order';
 import { savedVideo, saveVideo } from './library';
-import { recall, remember } from './memory';
+import { Line, type Status } from './line';
 
 export type Render =
-  | { state: 'starting' }
-  | { state: 'queued'; ahead: number }
-  | { state: 'rendering'; progress: number }
+  | Status
   | {
       state: 'done';
       url: string;
       fileName: string;
-      /** The video itself once it has arrived, null when it did not. */
-      file?: Blob | null;
+      file: Blob;
       /** Whether it will still be here after a refresh. */
-      kept?: boolean;
+      kept: boolean;
       /** Made before the numbers changed. */
       outdated?: boolean;
     }
@@ -25,152 +22,133 @@ export type Render =
 export type Done = Extract<Render, { state: 'done' }>;
 
 const FORMAT_IDS = Object.keys(FORMATS) as FormatId[];
-const POLL_MS = 1000;
-/** Failed polls in a row before giving up: a phone may lose its signal for a moment. */
-const MAX_MISSES = 5;
-const OFFLINE = 'The connection dropped. Try again.';
-/** The server forgets finished renders in time. */
-const JOB_LIFE_MS = 24 * 60 * 60 * 1000;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A video depends on everything in its slug, so changing any of it starts afresh. */
 const keyOf = (format: FormatId, { slug }: Order) => `${slug}:${format}`;
 
-export const isBusy = (render: Render | undefined): boolean => render !== undefined && render.state !== 'done' && render.state !== 'error';
+/** Whether somebody is waiting for it. Getting one ready on the side does not count. */
+export const isBusy = (render: Render | undefined): boolean => (render?.state === 'queued' || render?.state === 'rendering') && render.eager;
 export const isReady = (render: Render | undefined): render is Done => render?.state === 'done' && !render.outdated;
 
-function noteJob(key: string, job: { id: string; signature: string } | null): void {
-  const jobs = Object.fromEntries(Object.entries(recall().jobs ?? {}).filter(([name, { at }]) => name !== key && Date.now() - at < JOB_LIFE_MS));
-  remember({ jobs: job ? { ...jobs, [key]: { ...job, at: Date.now() } } : jobs });
+function explain(error: unknown): string {
+  console.error(error);
+  if ((error as Error | null)?.name === 'CannotMakeVideos' || typeof VideoEncoder === 'undefined') {
+    return 'This browser cannot make videos. Open this page in an up-to-date Chrome, Edge, Safari or Firefox.';
+  }
+  return 'The video could not be finished. Close other heavy tabs and try again.';
 }
 
-/** Renders on the server, watched until they finish and then kept on this device. */
+/** Phones low on memory or data do nothing that was not asked for. */
+function isSpare(): boolean {
+  const { connection, deviceMemory = 8 } = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  return typeof VideoEncoder !== 'undefined' && !connection?.saveData && deviceMemory >= 4;
+}
+
+/** Videos made in this browser, one at a time, and then kept on this device. */
 export function useRenders(order: Order) {
   const [renders, setRenders] = useState<Record<string, Render>>({});
   const known = useRef(renders);
-  const pending = useRef(new Map<string, Promise<Done | null>>());
   const objectUrls = useRef<string[]>([]);
-  const mounted = useRef(true);
   const latest = useRef(order);
   latest.current = order;
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      for (const url of objectUrls.current.splice(0)) URL.revokeObjectURL(url);
-    };
-  }, []);
-
   const set = useCallback((key: string, render: Render | undefined) => {
-    if (!mounted.current) return;
     const { [key]: _old, ...others } = known.current;
     known.current = render ? { ...others, [key]: render } : others;
     setRenders(known.current);
   }, []);
+  const line = useRef<Line<Done>>(null);
+  line.current ??= new Line<Done>(set);
 
-  /** Watches a render to its end. Null when it failed; `quiet` leaves out saying so. */
-  const watch = useCallback(
-    async (id: string, format: FormatId, { slug, signature, title, path }: Order, quiet = false): Promise<Done | null> => {
-      const key = `${slug}:${format}`;
-      const fail = (error: string) => {
-        noteJob(key, null);
-        set(key, quiet ? undefined : { state: 'error', error });
-        return null;
-      };
-      for (let misses = 0; mounted.current; ) {
-        const response = await fetch(`/api/render/${id}`).catch(() => null);
-        const status = response && (await response.json().catch(() => null));
-        if (!response || !status || response.status >= 500) {
-          if (++misses >= MAX_MISSES) return fail(OFFLINE);
-        } else {
-          misses = 0;
-          if (!response.ok || status.state === 'error') return fail(status.error ?? 'The render broke. Try again.');
-          if (status.state === 'done') {
-            const done: Done = { state: 'done', url: status.url, fileName: `github-unwrapped-${slug}-${format}.mp4` };
-            set(key, done);
-            // Kept in the background: the download need not wait for it.
-            void (async () => {
-              const video = await fetch(done.url).catch(() => null);
-              const file = video?.ok ? await video.blob().catch(() => null) : null;
-              set(key, { ...done, file });
-              if (!file) return;
-              const kept = await saveVideo({ id: key, signature, title, path, size: FORMATS[format].label, fileName: done.fileName, savedAt: Date.now(), file });
-              noteJob(key, null);
-              set(key, { ...done, file, kept });
-            })();
+  useEffect(() => {
+    const work = line.current!;
+    // Leaving would lose the video somebody is waiting for.
+    const ask = (event: BeforeUnloadEvent) => work.busy && event.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+      work.drop({ eager: true });
+      for (const url of objectUrls.current.splice(0)) URL.revokeObjectURL(url);
+    };
+  }, []);
+
+  /** What an earlier visit left. */
+  const restore = useCallback(
+    async (format: FormatId, current: Order): Promise<void> => {
+      const key = keyOf(format, current);
+      if (known.current[key]) return;
+      const saved = await savedVideo(key);
+      if (!saved || known.current[key]) return;
+      const url = URL.createObjectURL(saved.file);
+      objectUrls.current.push(url);
+      set(key, { state: 'done', url, fileName: saved.fileName, file: saved.file, kept: true, outdated: saved.signature !== current.signature });
+    },
+    [set],
+  );
+  useEffect(() => {
+    for (const format of FORMAT_IDS) void restore(format, latest.current);
+  }, [order.slug, order.signature, restore]);
+
+  const make = useCallback(
+    (format: FormatId, eager: boolean): Promise<Done | null> => {
+      const current = latest.current;
+      const key = keyOf(format, current);
+      const before = known.current[key];
+      return line
+        .current!.add(key, eager, async (control, onProgress) => {
+          const { makeVideo } = await import('./makeVideo');
+          const file = await makeVideo(current, format, control, onProgress);
+          const url = URL.createObjectURL(file);
+          objectUrls.current.push(url);
+          const fileName = `github-unwrapped-${current.slug}-${format}.${file.type.includes('webm') ? 'webm' : 'mp4'}`;
+          const done: Done = { state: 'done', url, fileName, file, kept: false };
+          set(key, done);
+          const { signature, title, path } = current;
+          // Kept in the background: the download need not wait for it.
+          void saveVideo({ id: key, signature, title, path, size: FORMATS[format].label, fileName, savedAt: Date.now(), file }).then((kept) => known.current[key] === done && set(key, { ...done, kept }));
+          return done;
+        })
+        .then(
+          (done) => {
+            // Dropped: back to what there was.
+            if (!done) set(key, before?.state === 'done' ? before : undefined);
             return done;
-          }
-          set(key, status.state === 'queued' ? { state: 'queued', ahead: status.ahead ?? 0 } : { state: 'rendering', progress: status.progress });
-        }
-        await wait(POLL_MS);
-      }
-      return null;
+          },
+          (error: unknown) => {
+            const status = known.current[key];
+            const awaited = status?.state === 'rendering' && status.eager;
+            const text = explain(error);
+            // Nobody asked for it yet, so nobody needs to hear that it failed.
+            set(key, awaited ? { state: 'error', error: text } : undefined);
+            return null;
+          },
+        );
     },
     [set],
   );
 
-  /** One watcher for each video, however often it is asked for. */
-  const once = useCallback((key: string, work: () => Promise<Done | null>): Promise<Done | null> => {
-    const running = pending.current.get(key);
-    if (running) return running;
-    const promise = work().finally(() => pending.current.delete(key));
-    pending.current.set(key, promise);
-    return promise;
-  }, []);
-
-  // What an earlier visit left: finished videos, and renders that were still on their way.
-  useEffect(() => {
-    const current = latest.current;
-    let stale = false;
-    void (async () => {
-      const jobs = recall().jobs ?? {};
-      for (const format of FORMAT_IDS) {
-        const key = keyOf(format, current);
-        const saved = await savedVideo(key);
-        if (stale || known.current[key] || pending.current.has(key)) continue;
-        if (saved) {
-          const url = URL.createObjectURL(saved.file);
-          objectUrls.current.push(url);
-          set(key, { state: 'done', url, fileName: saved.fileName, file: saved.file, kept: true, outdated: saved.signature !== current.signature });
-        }
-        const job = jobs[key];
-        if (job && job.signature === current.signature && Date.now() - job.at < JOB_LIFE_MS) void once(key, () => watch(job.id, format, current, true));
-      }
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [order.slug, order.signature, once, set, watch]);
-
   /** Resolves to the finished video, or null when it failed. */
-  const start = useCallback(
-    (format: FormatId): Promise<Done | null> => {
-      const current = latest.current;
-      const key = keyOf(format, current);
-      return once(key, async () => {
-        set(key, { state: 'starting' });
-        const fail = (error: string) => {
-          set(key, { state: 'error', error });
-          return null;
-        };
-        const created = await fetch('/api/render', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...current.body, format }),
-        }).catch(() => null);
-        if (!created) return fail(OFFLINE);
-        const job = await created.json().catch(() => ({}));
-        if (!created.ok || !job.id) return fail(job.error ?? 'The render did not start. Try again.');
-        noteJob(key, { id: job.id, signature: current.signature });
-        return watch(job.id, format, current);
+  const start = useCallback((format: FormatId) => make(format, true), [make]);
+
+  /** Gets a video ready before it is asked for, while nothing else needs the processor. Returns how to stop. */
+  const prepare = useCallback(
+    (format: FormatId): (() => void) => {
+      let stopped = false;
+      void restore(format, latest.current).then(() => {
+        if (stopped || !isSpare() || known.current[keyOf(format, latest.current)]?.state === 'done') return;
+        void make(format, false);
       });
+      return () => {
+        stopped = true;
+        line.current!.drop();
+      };
     },
-    [once, set, watch],
+    [make, restore],
   );
+  const hold = useCallback((held: boolean) => line.current!.hold(held), []);
 
   const get = (format: FormatId): Render | undefined => renders[keyOf(format, order)];
-  return { get, start };
+  return { get, start, prepare, hold };
 }
 
 /** Saves a finished video through the browser's own download. */
@@ -183,15 +161,19 @@ export function save({ url, fileName }: { url: string; fileName: string }): void
   link.remove();
 }
 
+const timeLeft = (seconds: number) => (seconds >= 90 ? `about ${Math.round(seconds / 60)} minutes left` : seconds >= 10 ? `about ${Math.round(seconds / 5) * 5} seconds left` : 'a few seconds left');
+
 /** What a button or progress line says while a video is on its way. */
 export function progressText(render: Render): string {
   switch (render.state) {
-    case 'starting':
-      return 'Starting…';
     case 'queued':
-      return render.ahead > 1 ? `${render.ahead} videos ahead of this one` : 'Next in line';
-    case 'rendering':
-      return `Rendering, ${Math.round(render.progress * 100)}%`;
+      return render.eager ? 'Next in line' : 'Waiting';
+    case 'rendering': {
+      const percent = `${Math.floor(render.progress * 100)}%`;
+      if (render.paused) return `${percent}, goes on after the preview`;
+      if (!render.eager) return `Getting ready, ${percent}`;
+      return render.left === null ? `${percent}` : `${percent}, ${timeLeft(render.left)}`;
+    }
     case 'done':
       return render.outdated ? 'From older numbers' : 'Ready';
     case 'error':

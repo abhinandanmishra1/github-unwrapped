@@ -1,10 +1,10 @@
 import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { shinobiProfile } from '../../../lib/shinobi/profile';
-import { VILLAGES } from '../../../lib/shinobi/villages';
 import { Avatar } from '../../components/Avatar';
 import { clipLine } from '../../clipLine';
 import { fitText, getLayout } from '../../layout';
 import { sceneFade } from '../../motion';
+import { countLabel } from '../../text';
 import type { UnwrappedProps } from '../../Unwrapped';
 import { Crest } from '../components/Crest';
 import { Enso, Flash, FocusLines, InkSplash, shake } from '../components/Impact';
@@ -36,7 +36,14 @@ export function Scroll({ stats, format }: UnwrappedProps) {
   const s = layout.scale;
   const landscape = layout.orientation === 'landscape';
   const story = format === 'story';
-  const { home } = shinobiProfile(stats);
+  const { home, mainLanguage } = shinobiProfile(stats);
+  const total = stats.totals.contributions;
+  // Somebody without public code still has a year behind them.
+  const sealed = mainLanguage
+    ? { title: mainLanguage, words: 'Your main language' }
+    : total > 0
+      ? { title: countLabel(total, 'contribution'), words: 'All of them in one year' }
+      : { title: 'A fresh start', words: 'Your first language is ahead' };
 
   // The scroll fills the safe area below the sample badge.
   const top = layout.safe.top + 74 * s;
@@ -92,9 +99,9 @@ export function Scroll({ stats, format }: UnwrappedProps) {
         <Crest village={home} size={crestSize} tone="seal" />
       </div>
       <div style={{ ...brushOn(frame, SEAL + 2, 14), textAlign: 'left', fontFamily: fonts.display, color: colors.sumi, lineHeight: 1.15 }}>
-        <div style={{ fontSize: (compact ? 50 : 60) * s }}>{VILLAGES[home].name}</div>
+        <div style={{ fontSize: lineSize(sealed.title, textW - crestSize - 24 * s, (compact ? 50 : 60) * s) }}>{sealed.title}</div>
         <div style={{ fontFamily: fonts.body, fontWeight: 700, fontSize: (compact ? 32 : 36) * s }}>
-          Your home village
+          {sealed.words}
         </div>
       </div>
     </div>

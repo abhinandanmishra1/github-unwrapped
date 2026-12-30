@@ -1,8 +1,6 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { duel, type Side } from '../lib/battle/duel';
 import type { FighterId } from '../lib/battle/fighters';
@@ -11,19 +9,20 @@ import { battlePath, buildBattleCaption, profilePath } from '../lib/share';
 import type { UnwrappedStats } from '../lib/stats/types';
 import { planBattleMusic } from '../music/plan';
 import { shortNames } from '../video/battle/names';
+import { moveTo } from './address';
 import { BattleSummary } from './BattleSummary';
 import { CharacterCard } from './CharacterCard';
 import { FighterPicker } from './FighterPicker';
+import { warmYear } from './lookup';
 import { recall, remember } from './memory';
 import { Studio } from './Studio';
 import { useMusic } from './useMusic';
 
 const BattlePreview = dynamic(() => import('./BattlePreview'), { ssr: false, loading: () => <div className="screen screen-empty">Loading the fight…</div> });
 
-type BattleStudioProps = { a: UnwrappedStats; b: UnwrappedStats; initialFighters: Record<Side, FighterId>; years: number[]; siteUrl?: string };
+type BattleStudioProps = { a: UnwrappedStats; b: UnwrappedStats; initialFighters: Record<Side, FighterId>; years: number[] };
 
-export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleStudioProps) {
-  const router = useRouter();
+export function BattleStudio({ a, b, initialFighters, years }: BattleStudioProps) {
   const [fighters, setFighters] = useState(initialFighters);
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(recall().sound ?? true), []);
@@ -40,16 +39,20 @@ export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleSt
 
   const pick = (next: Record<Side, FighterId>) => {
     setFighters(next);
-    window.history.replaceState(null, '', pathFor({ fighters: next }));
+    moveTo(pathFor({ fighters: next }), { replace: true });
   };
 
   return (
     <Studio
-      home={{ href: '/#battle', label: 'Another battle' }}
+      home={{ href: '/#battle', label: 'New battle' }}
       title={`${names.a} vs ${names.b}`}
       year={year}
       years={years}
-      onYear={(next) => router.push(pathFor({ year: next }))}
+      logins={[a.login, b.login]}
+      onYear={async (next) => {
+        if (!sample) await Promise.all([warmYear(a.login, next), warmYear(b.login, next)]);
+        moveTo(pathFor({ year: next }));
+      }}
       sampleNote={sample ? `Sample data: these numbers are made up, not @${a.login}’s or @${b.login}’s.` : null}
       order={order}
       sound={{
@@ -58,11 +61,10 @@ export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleSt
           setSound(on);
           remember({ sound: on });
         },
-        about: 'The music follows the fight: every blow, clash and shout lands where the two years meet.',
+        about: 'The music follows the fight: every blow and clash lands where the two years meet.',
       }}
       caption={buildBattleCaption(a, b)}
-      siteUrl={siteUrl}
-      screen={(format) => <BattlePreview a={a} b={b} fighters={fighters} format={format} muted={!sound} music={music} siteUrl={siteUrl} />}
+      screen={(format, onPlaying) => <BattlePreview a={a} b={b} fighters={fighters} format={format} muted={!sound} music={music} onPlaying={onPlaying} />}
       controls={
         <div className="rosters">
           <FighterPicker side="a" label={`${names.a} fights as`} fighters={fighters} onChange={pick} />
@@ -77,9 +79,9 @@ export function BattleStudio({ a, b, initialFighters, years, siteUrl }: BattleSt
       </div>
       <div className="row">
         {[a, b].map((stats) => (
-          <Link key={stats.login} className="button button-quiet" href={profilePath(stats.login, { year, sample })}>
+          <a key={stats.login} className="button button-quiet" href={profilePath(stats.login, { year, sample })}>
             {stats === a ? names.a : names.b}’s own year
-          </Link>
+          </a>
         ))}
       </div>
     </Studio>

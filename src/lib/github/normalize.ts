@@ -1,6 +1,6 @@
 // Imported by the browser bundle: nothing server-only here.
 import { buildYearDays, deriveStats } from '../stats/derive';
-import type { UnwrappedStats } from '../stats/types';
+import type { DayCount, UnwrappedStats } from '../stats/types';
 
 const USERNAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 const PROFILE_URL_PREFIX = /^(?:https?:\/\/)?(?:www\.)?github\.com\//i;
@@ -26,6 +26,7 @@ export type UserData = {
     avatarUrl: string;
     followers: { totalCount: number };
     contributionsCollection: {
+      contributionYears: number[];
       totalCommitContributions: number;
       totalPullRequestContributions: number;
       totalIssueContributions: number;
@@ -70,9 +71,12 @@ function topLanguages(repos: UserData['user']['repositories']['nodes']): Unwrapp
     .map(({ name, color, size }) => ({ name, color, share: total > 0 ? size / total : 0 }));
 }
 
-export function normalizeGraphQL({ user }: UserData, year: number): UnwrappedStats {
+/** `publicDays` is the calendar on the person's profile, which takes the place of the API's when there is one. */
+export function normalizeGraphQL({ user }: UserData, year: number, publicDays: DayCount[] | null = null): UnwrappedStats {
   const collection = user.contributionsCollection;
   const calendar = collection.contributionCalendar;
+  const days = publicDays ?? calendar.weeks.flatMap((week) => week.contributionDays).map((day) => ({ date: day.date, count: day.contributionCount }));
+  const contributions = publicDays ? publicDays.reduce((sum, day) => sum + day.count, 0) : calendar.totalContributions;
   const stats = {
     login: user.login,
     name: user.name || user.login,
@@ -80,19 +84,15 @@ export function normalizeGraphQL({ user }: UserData, year: number): UnwrappedSta
     year,
     isSample: false,
     totals: {
-      contributions: calendar.totalContributions,
+      contributions,
       commits: collection.totalCommitContributions,
       pullRequests: collection.totalPullRequestContributions,
       issues: collection.totalIssueContributions,
       reviews: collection.totalPullRequestReviewContributions,
-      privateContributions: collection.restrictedContributionsCount,
+      // Whatever the profile shows beyond the API's count is private work that the token cannot read.
+      privateContributions: Math.max(0, collection.restrictedContributionsCount + contributions - calendar.totalContributions),
     },
-    days: buildYearDays(
-      year,
-      calendar.weeks
-        .flatMap((week) => week.contributionDays)
-        .map((day) => ({ date: day.date, count: day.contributionCount })),
-    ),
+    days: buildYearDays(year, days),
     languages: topLanguages(user.repositories.nodes),
     repos: collection.commitContributionsByRepository
       // The video is public: never name a private repo the server token happens to see.
@@ -107,6 +107,7 @@ export function normalizeGraphQL({ user }: UserData, year: number): UnwrappedSta
       .sort((a, b) => b.contributions - a.contributions)
       .slice(0, TOP_COUNT),
     followers: user.followers.totalCount,
+    activeYears: collection.contributionYears,
   };
   return { ...stats, derived: deriveStats(stats) };
 }

@@ -165,7 +165,7 @@ export function Promotion({ stats, format, siteUrl }: UnwrappedProps) {
             <div style={{ ...slam(frame, STAMP + 8, 1.8), fontFamily: fonts.display, fontSize: titleSize, lineHeight: 1.12, whiteSpace: 'nowrap' }}>{profile.rankTitle}</div>
             <div style={{ ...appear(12), display: 'flex', alignItems: 'center', gap: 16 * s, marginTop: (narrow ? 10 : 6) * s }}>
               <Crest village={profile.home} size={crest * 0.74} tone="seal" />
-              <div style={{ ...line, fontFamily: fonts.display, fontWeight: 400, fontSize: 42 * s }}>{village.name}</div>
+              <div style={{ ...line, fontFamily: fonts.display, fontWeight: 400, fontSize: 42 * s }}>{profile.mainLanguage ?? `${village.element} style`}</div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: narrow ? '1fr 1fr' : '1fr 1fr 1fr 1fr', gap: `${14 * s}px ${10 * s}px`, width: '100%', marginTop: (narrow ? 26 : 24) * s }}>
               {items.map(({ value, label }, i) => (

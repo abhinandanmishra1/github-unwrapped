@@ -2,22 +2,25 @@
 
 import { Player, type PlayerRef } from '@remotion/player';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { DURATION_IN_FRAMES, FORMATS, FPS, type FormatId } from '../lib/formats';
+import { FORMATS, FPS, type FormatId } from '../lib/formats';
 import type { Music } from './useMusic';
 
 type ScreenProps<Props extends Record<string, unknown>> = {
   component: ComponentType<Props>;
   inputProps: Props;
   format: FormatId;
+  /** Its length, in frames. */
+  frames: number;
   /** Whether it plays with music, which needs a tap first. */
   waits: boolean;
   music: Music;
   /** What to show before it plays. */
   still: number;
+  onPlaying: (playing: boolean) => void;
 };
 
 /** The video itself, live in the browser from the same code that renders the MP4. */
-export function Screen<Props extends Record<string, unknown>>({ component, inputProps, format, waits, music, still }: ScreenProps<Props>) {
+export function Screen<Props extends Record<string, unknown>>({ component, inputProps, format, frames, waits, music, still, onPlaying }: ScreenProps<Props>) {
   const player = useRef<PlayerRef>(null);
   const [started, setStarted] = useState(false);
   const { width, height } = FORMATS[format];
@@ -25,11 +28,22 @@ export function Screen<Props extends Record<string, unknown>>({ component, input
   useEffect(() => {
     const current = player.current;
     if (!current) return;
-    const onPlay = () => setStarted(true);
+    const onPlay = () => {
+      setStarted(true);
+      onPlaying(true);
+    };
+    const onRest = () => onPlaying(false);
     current.addEventListener('play', onPlay);
+    current.addEventListener('pause', onRest);
+    current.addEventListener('ended', onRest);
     // Browsers only allow sound after a tap, so a video with music waits for one.
     if (!waits && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) current.play();
-    return () => current.removeEventListener('play', onPlay);
+    return () => {
+      current.removeEventListener('play', onPlay);
+      current.removeEventListener('pause', onRest);
+      current.removeEventListener('ended', onRest);
+      onRest();
+    };
     // Only when the player first appears; the sound toggle must not restart it.
   }, []);
 
@@ -39,12 +53,11 @@ export function Screen<Props extends Record<string, unknown>>({ component, input
         ref={player}
         component={component}
         inputProps={inputProps}
-        durationInFrames={DURATION_IN_FRAMES}
+        durationInFrames={frames}
         fps={FPS}
         compositionWidth={width}
         compositionHeight={height}
         controls
-        loop
         clickToPlay
         // On, this takes the page's focus as soon as the player appears.
         spaceKeyToPlayOrPause={false}

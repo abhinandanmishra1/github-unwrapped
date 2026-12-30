@@ -14,7 +14,7 @@ const AUDIO_FILE = path.join(ROOT, 'public/audio/shinobi.m4a');
 /** Sits next to the audio, so that a test can tell when the score has moved on without it. */
 export const FINGERPRINT_FILE = path.join(ROOT, 'scripts/shinobi-music.json');
 /** What the music is made from. Hashing these, not the samples, gives one answer on every machine. */
-const SOURCES = ['src/music/dsp.ts', 'src/music/instruments.ts', 'src/music/voices.ts', 'src/music/compose.ts', 'src/music/plan.ts', 'src/video/battle/timing.ts', 'src/video/shinobi/cues.ts', 'src/video/shinobi/timing.ts', 'src/video/timeline.ts', 'src/lib/sample.ts'];
+const SOURCES = ['src/music/dsp.ts', 'src/music/instruments.ts', 'src/music/compose.ts', 'src/music/plan.ts', 'src/video/battle/timing.ts', 'src/video/shinobi/cues.ts', 'src/video/shinobi/timing.ts', 'src/video/timeline.ts', 'src/lib/sample.ts'];
 
 const sha256 = (...parts: Buffer[]) => parts.reduce((hash, part) => hash.update(part), createHash('sha256')).digest('hex');
 

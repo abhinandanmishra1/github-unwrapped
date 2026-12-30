@@ -1,4 +1,5 @@
 import type { UnwrappedStats } from '../stats/types';
+import { fetchCalendar } from './calendar';
 import { normalizeGraphQL, type UserData } from './normalize';
 import { USER_QUERY } from './query';
 
@@ -33,7 +34,7 @@ export async function fetchUnwrapped(
   const { token = process.env.GITHUB_TOKEN, fetchImpl = fetch } = opts;
   if (!token) throw new MissingTokenError('GITHUB_TOKEN is not set');
 
-  const response = await fetchImpl(ENDPOINT, {
+  const answer = fetchImpl(ENDPOINT, {
     method: 'POST',
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
@@ -46,6 +47,9 @@ export async function fetchUnwrapped(
       variables: { login, from: `${year}-01-01T00:00:00Z`, to: `${year}-12-31T23:59:59Z` },
     }),
   });
+  // Side by side, as neither needs the other. This one never rejects.
+  const calendar = fetchCalendar(login, year, fetchImpl);
+  const response = await answer;
 
   const rateLimited = () => new RateLimitError('GitHub rate limit reached, try again later');
   const limited = response.status === 403 || response.status === 429;
@@ -66,7 +70,7 @@ export async function fetchUnwrapped(
   }
   if (!body.data) throw new Error(`Unreadable response from GitHub (${response.status})`);
   if (!body.data.user) throw new UserNotFoundError(`GitHub user "${login}" not found`);
-  return normalizeGraphQL({ user: body.data.user }, year);
+  return normalizeGraphQL({ user: body.data.user }, year, await calendar);
 }
 
 /** Real stats only; callers choose `sampleStats` themselves. */

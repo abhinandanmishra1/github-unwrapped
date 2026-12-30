@@ -1,16 +1,17 @@
 // Command line renderer: npm run render -- --user <name> [options]
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FIGHTER_IDS, isFighterId, type FighterId } from '../src/lib/battle/fighters';
 import { FORMATS, isFormatId, type FormatId } from '../src/lib/formats';
-import { MissingTokenError } from '../src/lib/github/fetch';
+import { getRivals } from '../src/lib/battle/rivals';
+import { getStats, MissingTokenError } from '../src/lib/github/fetch';
 import { normalizeUsername } from '../src/lib/github/normalize';
 import { DEFAULT_YEAR, parseYear, sameLogin } from '../src/lib/params';
-import { renderKey, renderVideo, type Subject } from '../src/server/render';
-import { getRivals } from '../src/server/rivals';
-import { getCachedStats } from '../src/server/statsCache';
+import { battleOrder, soloOrder } from '../src/lib/order';
+import { sampleStats } from '../src/lib/sample';
+import { film } from './film';
 
 const USAGE = `Usage: npm run render -- --user <name> [--year ${DEFAULT_YEAR}] [--format all|${Object.keys(FORMATS).join('|')}]
   [--mute] [--sample] [--out out/]
@@ -71,20 +72,19 @@ export function parseCliArgs(args: string[], now = new Date()): CliOptions {
 
 async function main(): Promise<void> {
   const { user, vs, fighters, year, formats, muted, sample, out } = parseCliArgs(process.argv.slice(2));
-  const subject: Subject = vs
-    ? { battle: await getRivals({ a: user!, b: vs }, { year, sample, fighters }) }
-    : { stats: await getCachedStats(user ?? 'octo-sample', year, { sample }) };
-  const directory = path.resolve(process.cwd(), out);
-  await mkdir(directory, { recursive: true });
+  const rivals = vs && (await getRivals(getStats, { a: user!, b: vs }, { year, sample, fighters }));
+  const { slug, subject } = rivals ? battleOrder(rivals.a, rivals.b, { fighters: rivals.fighters, muted }) : soloOrder(sample ? sampleStats(year, user ?? 'octo-sample') : await getStats(user!, year), { muted });
 
   for (const format of formats) {
     const started = Date.now();
     let reported = 0;
     console.log(`${format}: rendering`);
-    const cached = await renderVideo({
-      ...subject,
+    const output = path.resolve(process.cwd(), out, `${slug}-${format}.mp4`);
+    await film({
+      subject,
       format,
       muted,
+      output,
       onProgress: (progress) => {
         const percent = Math.floor(progress * 10) * 10;
         if (percent > reported && percent < 100) {
@@ -93,11 +93,9 @@ async function main(): Promise<void> {
         }
       },
     });
-    const file = path.join(directory, `${renderKey(subject, format, muted)}.mp4`);
-    await copyFile(cached, file);
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
-    const megabytes = ((await stat(file)).size / 1e6).toFixed(1);
-    console.log(`${format}: ${file} (${megabytes} MB, ${seconds} s)`);
+    const megabytes = ((await stat(output)).size / 1e6).toFixed(1);
+    console.log(`${format}: ${output} (${megabytes} MB, ${seconds} s)`);
   }
 }
 

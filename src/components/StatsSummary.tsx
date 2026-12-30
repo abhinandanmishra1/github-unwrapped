@@ -1,5 +1,4 @@
 import { shinobiProfile } from '../lib/shinobi/profile';
-import { VILLAGES } from '../lib/shinobi/villages';
 import type { UnwrappedStats } from '../lib/stats/types';
 import { formatCount } from '../video/motion';
 import { countLabel, dateRange, repoLabel, shortDate } from '../video/text';
@@ -9,9 +8,9 @@ type Fact = { label: string; value: string; more?: string };
 function facts(stats: UnwrappedStats): Fact[] {
   const { totals, derived, languages, repos, login } = stats;
   const list: Fact[] = [];
-  const { rankTitle, home, score, next } = shinobiProfile(stats);
+  const { rankTitle, score, next } = shinobiProfile(stats);
   list.push({ label: 'Rank', value: rankTitle, more: next ? `${formatCount(next.remaining)} more power to ${next.title}` : 'The highest there is' });
-  list.push({ label: 'Home', value: VILLAGES[home].name, more: `Power score ${formatCount(score)}` });
+  list.push({ label: 'Power', value: formatCount(score), more: 'Contributions, active days, streak, reviews, languages and stars' });
   list.push({
     label: 'Contributions',
     value: formatCount(totals.contributions),

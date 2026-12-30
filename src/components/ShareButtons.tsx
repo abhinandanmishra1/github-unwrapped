@@ -38,8 +38,6 @@ export function ShareButtons({ caption, format, url, get, start }: ShareButtonsP
   const current = get(format);
   const portrait = get(LINKEDIN_FORMAT);
   const ready = isReady(current) ? current : null;
-  // The share sheet must open within moments of the tap, so the file has to be here already.
-  const fetching = ready !== null && ready.file === undefined;
 
   useEffect(() => {
     setCopied(null);
@@ -49,9 +47,8 @@ export function ShareButtons({ caption, format, url, get, start }: ShareButtonsP
   const share = async () => {
     setNote('');
     if (!ready) return void (await start(format));
-    if (!ready.file) return setNote('The video could not be fetched. Download it and post it from your gallery.');
     try {
-      await navigator.share({ files: [new File([ready.file], ready.fileName, { type: 'video/mp4' })], text: `${caption} ${url}` });
+      await navigator.share({ files: [new File([ready.file], ready.fileName, { type: ready.file.type })], text: `${caption} ${url}` });
     } catch (error) {
       // Closing the sheet is not a failure.
       if ((error as Error).name !== 'AbortError') setNote('Your phone would not share the file. Download it and post it from your gallery.');
@@ -82,13 +79,13 @@ export function ShareButtons({ caption, format, url, get, start }: ShareButtonsP
     <section className="share" aria-label="Share">
       <h2>Share</h2>
       {canShareFiles && (
-        <button className="button button-quiet" type="button" onClick={share} disabled={fetching || isBusy(current)}>
-          {fetching ? 'Fetching the video…' : ready ? 'Open share sheet' : current && isBusy(current) ? progressText(current) : `Share the ${FORMATS[format].label.toLowerCase()} video`}
+        <button className="button button-quiet" type="button" onClick={share} disabled={isBusy(current)}>
+          {ready ? 'Open share sheet' : current && isBusy(current) ? `Making it, ${progressText(current)}` : `Share the ${FORMATS[format].label.toLowerCase()} video`}
         </button>
       )}
       <div className="row">
         <button className="button button-quiet" type="button" onClick={linkedIn} disabled={isBusy(portrait)}>
-          {portrait && isBusy(portrait) ? progressText(portrait) : 'Post on LinkedIn'}
+          {portrait && isBusy(portrait) ? `Making it, ${progressText(portrait)}` : 'Post on LinkedIn'}
         </button>
         <a className="button button-quiet" href={xShareUrl(caption, url)} target="_blank" rel="noopener noreferrer">
           Post on X

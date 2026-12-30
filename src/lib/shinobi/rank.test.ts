@@ -25,6 +25,7 @@ function stats(repos: UnwrappedStats['repos'] = []): UnwrappedStats {
     ],
     repos,
     followers: 0,
+    activeYears: [],
     derived: {
       activeDays: 30,
       longestStreak: { length: 9, start: '2026-01-01', end: '2026-01-09' },

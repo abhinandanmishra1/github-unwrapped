@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { spill } from '../../spill';
 import { ink } from '../theme';
 
 export type NinjaPose = 'crouch' | 'run' | 'leap' | 'focus' | 'release' | 'stand';
@@ -123,7 +124,7 @@ export function Ninja({ pose, size, color = ink.colors.sumi, scarf = ink.colors.
     </>
   );
   return (
-    <svg width={size} height={size} viewBox="0 0 200 200" style={{ display: 'block', overflow: 'visible' }}>
+    <svg {...spill(size, [0, 0, 200], 0.35)}>
       <g fill={scarf}>
         <path d={scarfPath([neck[0] - 3, neck[1] - 1], 0.16, time * 1.1 + 1.5, 74)} opacity={0.82} />
         <path d={scarfPath([neck[0] - 3, neck[1] - 3], -0.1, time * 1.1, 92)} />

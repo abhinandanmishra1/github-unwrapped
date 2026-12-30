@@ -7,11 +7,11 @@ const stats = { ...sampleStats(2026, 'octo'), isSample: false };
 const count = stats.totals.contributions.toLocaleString('en-US');
 
 describe('buildCaption', () => {
-  it('claims the rank and village', () => {
+  it('claims the rank and names the main language', () => {
     const { rankTitle } = shinobiProfile(stats);
     const caption = buildCaption(stats);
     expect(caption).toContain(rankTitle);
-    expect(caption).toContain('Hidden Leaf');
+    expect(caption).toContain('mostly in TypeScript');
     expect(caption).toContain(count);
     expect(caption).toContain('The character I code like: Rock Lee.');
   });

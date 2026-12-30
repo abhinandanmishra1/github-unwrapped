@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '@remotion/bundler';
 import { renderStill, selectComposition } from '@remotion/renderer';
-import { chromeExecutable } from '../../src/server/browser';
+import { chromeExecutable } from '../browser';
 
 const at = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 const serveUrl = await bundle({ entryPoint: at('index.tsx') });

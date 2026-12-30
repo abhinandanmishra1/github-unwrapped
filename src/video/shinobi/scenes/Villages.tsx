@@ -12,7 +12,7 @@ import { VillageLabel, type VillageCard } from '../components/VillageLabel';
 import { paintMap, type VillageMap } from '../components/villageMap';
 import { villageSpots } from '../geometry';
 import { drawGlow, glowSprite, tint, type Ctx } from '../ink';
-import { inkShadow, lineSize, villagesTitle } from '../lettering';
+import { inkShadow, languagesTitle, lineSize } from '../lettering';
 import { ink } from '../theme';
 import { villageWakes } from '../timing';
 
@@ -20,10 +20,10 @@ const { colors, fonts } = ink;
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
 const RAYS = 16;
-/** The age of a village that never wakes. */
+/** The age of a land that never wakes. */
 const ASLEEP = -1000;
 
-/** How far a village has woken: 0 asleep to 1 lit, with `age` frames since its beat. */
+/** How far a land has woken: 0 asleep to 1 lit, with `age` frames since its beat. */
 type Waking = { age: number; lit: number };
 
 function drawLands(
@@ -107,14 +107,15 @@ export function Villages({ stats, format }: UnwrappedProps) {
       h: height - layout.safe.bottom - top - heading,
     };
     const spots = villageSpots(area, layout.orientation);
-    const others = profile.villages.filter(({ id }) => id !== profile.home);
+    // The larger languages come first, and lands without one fill what is left.
+    const others = profile.lands.filter(({ id }) => id !== profile.home).sort((a, b) => b.share - a.share);
     // Smallest first, one per beat, so the light builds towards home.
     const wakes = villageWakes(profile);
     const homeBeat = wakes.get(profile.home)!;
-    const cards = profile.villages.map((village): VillageCard => {
-      const isHome = village.id === profile.home;
-      const spot = isHome ? spots.home : spots.others[others.findIndex(({ id }) => id === village.id)];
-      return { ...village, isHome, spot, art: artRect(spot, isHome, stacked, s), wakes: wakes.get(village.id) ?? null };
+    const cards = profile.lands.map((land): VillageCard => {
+      const isHome = land.id === profile.home;
+      const spot = isHome ? spots.home : spots.others[others.findIndex(({ id }) => id === land.id)];
+      return { ...land, isHome, spot, art: artRect(spot, isHome, stacked, s), wakes: wakes.get(land.id) ?? null };
     });
     return { cards, homeBeat };
     // The layout follows from the format.
@@ -126,8 +127,8 @@ export function Villages({ stats, format }: UnwrappedProps) {
   });
   const hit = [{ age: frame - homeBeat, strength: 15 * s, length: 11 }];
   const unroll = rise(frame, 0, 26);
-  const title = villagesTitle(cards.filter(({ share }) => share > 0).length);
-  const signature = cards.map(({ id, isHome }) => (isHome ? id.toUpperCase() : id)).join();
+  const title = languagesTitle(cards.filter(({ share }) => share > 0).length);
+  const signature = cards.map(({ id, isHome, spot }) => `${isHome ? id.toUpperCase() : id}@${Math.round(spot.x)},${Math.round(spot.y)}`).join();
 
   return (
     <AbsoluteFill style={{ opacity: sceneFade(frame, durationInFrames) }}>

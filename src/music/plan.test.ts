@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duel } from '../lib/battle/duel';
-import { DURATION_IN_FRAMES, FPS } from '../lib/formats';
+import { FPS } from '../lib/formats';
 import { sampleStats } from '../lib/sample';
 import { buildYearDays, deriveStats } from '../lib/stats/derive';
 import { allBlows, FINALE } from '../video/battle/timing';
@@ -24,7 +24,7 @@ describe.each([
   it('stays inside the video', () => {
     for (const { at: time, level, pan = 0 } of plan.sounds) {
       expect(time).toBeGreaterThanOrEqual(0);
-      expect(time).toBeLessThan(DURATION_IN_FRAMES / FPS);
+      expect(time).toBeLessThan(plan.length);
       expect(level).toBeGreaterThan(0);
       expect(Math.abs(pan)).toBeLessThanOrEqual(1);
     }
@@ -32,8 +32,7 @@ describe.each([
 
   it('fills every section with chords and tune up to the next', () => {
     plan.sections.forEach((section, i) => {
-      const next = plan.sections[i + 1]?.from ?? plan.home * 3;
-      const until = section.from / 3 < plan.breath.from && next / 3 > plan.breath.from ? plan.breath.from * 3 : next;
+      const until = plan.sections[i + 1]?.from ?? plan.home * 3;
       for (const part of [section.chords, section.tune]) {
         const beats = part.reduce((sum, [, length]) => sum + length, 0);
         expect(beats, `section ${i}`).toBeGreaterThan(until - section.from - 0.35);
@@ -43,12 +42,15 @@ describe.each([
 });
 
 describe('planMusic', () => {
-  it('shouts on the leap, the scroll, the release and the stamp', () => {
-    for (const frame of [9, CUES.scrollOpen, CUES.techniqueRelease, CUES.rankStamp]) expect(at(planMusic(stats), frame, 'shout'), `frame ${frame}`).not.toHaveLength(0);
+  it('marks the leap, the scroll, the release and the stamp', () => {
+    const plan = planMusic(stats);
+    expect(at(plan, 9, 'hand')).toHaveLength(1);
+    expect(at(plan, CUES.techniqueRelease, 'sparkle')).toHaveLength(1);
+    for (const frame of [CUES.scrollOpen, CUES.rankStamp]) expect(at(plan, frame, 'flourish'), `frame ${frame}`).toHaveLength(1);
   });
 
   it('jumps once for each rank earned and only taps the rest', () => {
-    const jumps = (plan: MusicPlan) => CUES.rankClimb.filter((cue) => at(plan, cue, 'shout').length > 0).length;
+    const jumps = (plan: MusicPlan) => CUES.rankClimb.filter((cue) => at(plan, cue, 'hand').length > 0).length;
     expect(jumps(planMusic(stats))).toBe(5);
     expect(jumps(planMusic(quiet))).toBe(1);
   });
@@ -64,7 +66,8 @@ describe('planBattleMusic', () => {
   it('sounds every blow of the year on its frame', () => {
     const list = allBlows(fight);
     expect(list.length).toBeGreaterThan(12);
-    for (const { frame, kind } of list) expect(at(battle, frame, kind === 'clash' ? 'clash' : 'shout'), `frame ${frame}`).not.toHaveLength(0);
+    const heard = { clash: 'clash', hit: 'clapper', ultimate: 'flourish' } as const;
+    for (const { frame, kind } of list) expect(at(battle, frame, heard[kind]), `frame ${frame} ${kind}`).not.toHaveLength(0);
     expect(at(battle, FINALE.release, 'element')).toHaveLength(1);
   });
 });

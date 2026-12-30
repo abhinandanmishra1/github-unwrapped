@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { forgetVideo, savedVideos, type SavedVideo } from './library';
 
@@ -34,7 +33,7 @@ export function SavedVideos() {
           <li key={id}>
             {/* A moment in, as every video opens on an empty frame. */}
             <video src={`${url}#t=2.5`} controls playsInline preload="metadata" aria-label={`${title}, ${size.toLowerCase()}`} />
-            <Link href={path}>{title}</Link>
+            <a href={path}>{title}</a>
             <p className="hint">{size}</p>
             <div className="row">
               <a className="link" href={url} download={fileName}>

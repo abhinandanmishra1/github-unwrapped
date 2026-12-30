@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { REPO, REPO_URL } from '../lib/repo';
 import { Petals } from './Petals';
@@ -10,14 +9,14 @@ export function World({ scenic = false, action, children }: { scenic?: boolean; 
       {!scenic && <div className="sky" aria-hidden="true" />}
       <Petals />
       <header className="top page">
-        <Link className="wordmark" href="/">
+        <a className="wordmark" href="/">
           GitHub Unwrapped
-        </Link>
+        </a>
         <nav aria-label="Main">
           {action ?? (
-            <Link className="nav-link" href="/#battle">
+            <a className="nav-link" href="/#battle">
               Battle
-            </Link>
+            </a>
           )}
           <RepoLink />
         </nav>

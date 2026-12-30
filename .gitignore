@@ -2,8 +2,12 @@ node_modules
 .next
 .cache
 out
+.wrangler
 .superpowers/
 next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
+.dev.vars*
+# Written by next dev
+AGENTS.md

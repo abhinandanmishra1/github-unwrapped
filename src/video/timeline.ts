@@ -7,9 +7,12 @@ export const TIMELINE: readonly { id: SceneId; frames: number }[] = [
   { id: 'training', frames: 210 },
   { id: 'villages', frames: 150 },
   { id: 'missions', frames: 150 },
-  { id: 'technique', frames: 150 },
-  { id: 'promotion', frames: 120 },
+  { id: 'technique', frames: 210 },
+  { id: 'promotion', frames: 150 },
 ];
+
+/** The whole film of a year: 33 seconds. */
+export const YEAR_FRAMES = TIMELINE.reduce((sum, scene) => sum + scene.frames, 0);
 
 /** Frames over which one scene fades out while the next fades in. */
 export const CROSSFADE_FRAMES = 10;

@@ -131,28 +131,6 @@ export class Mixer {
     }
   }
 
-  /** Pours another mixer into this one, dry and send alike, at a gain that follows time in seconds. */
-  pour(other: Mixer, gainAt: (t: number) => number): void {
-    for (let i = 0; i < this.left.length; i++) {
-      const gain = gainAt(i / SAMPLE_RATE);
-      this.left[i] += other.left[i] * gain;
-      this.right[i] += other.right[i] * gain;
-      this.roomLeft[i] += other.roomLeft[i] * gain;
-      this.roomRight[i] += other.roomRight[i] * gain;
-    }
-  }
-
-  /** Turns everything up and down with time in seconds. */
-  scale(gainAt: (t: number) => number): void {
-    for (let i = 0; i < this.left.length; i++) {
-      const gain = gainAt(i / SAMPLE_RATE);
-      this.left[i] *= gain;
-      this.right[i] *= gain;
-      this.roomLeft[i] *= gain;
-      this.roomRight[i] *= gain;
-    }
-  }
-
   /** Runs the reverb send and mixes it back into the dry bus. */
   addReverb(decaySeconds: number): void {
     reverb(this.roomLeft, this.roomRight, decaySeconds, this.left, this.right);

@@ -3,9 +3,11 @@ import { powerScore, rankFor, RANKS, type RankId } from './rank';
 import { villageByHash, villageForLanguage, VILLAGE_IDS, VILLAGES, type VillageId } from './villages';
 
 export type ShinobiProfile = {
+  /** The village of their main language: it decides the element, the technique and the Kage's title. */
   home: VillageId;
-  /** All five, always in the same order. `share` is the sum of its languages' shares. */
-  villages: { id: VillageId; share: number; languages: string[] }[];
+  mainLanguage: string | null;
+  /** All five lands, always in the same order, each with one language or none. */
+  lands: { id: VillageId; language: string | null; share: number }[];
   score: number;
   rank: RankId;
   rankTitle: string;
@@ -17,25 +19,23 @@ export function rankTitleIn(home: VillageId, { id, title }: (typeof RANKS)[numbe
   return id === 'kage' ? VILLAGES[home].kage : title;
 }
 
-/** Sums of shares this close are a tie despite floating point error. */
-const TIE_TOLERANCE = 1e-9;
+/** One land for each language: its own village's when that is free, else any that is. Largest first. */
+function settle(languages: UnwrappedStats['languages']): ShinobiProfile['lands'] {
+  const taken = new Map<VillageId, UnwrappedStats['languages'][number]>();
+  const waiting = languages.slice(0, VILLAGE_IDS.length).filter((language) => {
+    const id = villageForLanguage(language.name);
+    if (taken.has(id)) return true;
+    taken.set(id, language);
+    return false;
+  });
+  for (const id of VILLAGE_IDS) if (!taken.has(id) && waiting.length > 0) taken.set(id, waiting.shift()!);
+  return VILLAGE_IDS.map((id) => ({ id, language: taken.get(id)?.name ?? null, share: taken.get(id)?.share ?? 0 }));
+}
 
 export function shinobiProfile(stats: UnwrappedStats): ShinobiProfile {
-  const villages: ShinobiProfile['villages'] = VILLAGE_IDS.map((id) => ({ id, share: 0, languages: [] }));
-  const villageOf = (id: VillageId) => villages[VILLAGE_IDS.indexOf(id)];
-  for (const { name, share } of stats.languages) {
-    const village = villageOf(villageForLanguage(name));
-    village.share += share;
-    village.languages.push(name);
-  }
-
-  // Languages come largest first, so a tie goes to the village of the larger language.
-  let home: VillageId | null = null;
-  for (const { name } of stats.languages) {
-    const id = villageForLanguage(name);
-    if (!home || villageOf(id).share > villageOf(home).share + TIE_TOLERANCE) home = id;
-  }
-  const homeId = home ?? villageByHash(stats.login.toLowerCase());
+  const languages = [...stats.languages].sort((x, y) => y.share - x.share);
+  const mainLanguage = languages[0]?.name ?? null;
+  const homeId = mainLanguage ? villageForLanguage(mainLanguage) : villageByHash(stats.login.toLowerCase());
 
   const score = powerScore(stats);
   const rank = rankFor(score, stats.totals.contributions);
@@ -55,5 +55,5 @@ export function shinobiProfile(stats: UnwrappedStats): ShinobiProfile {
     };
   }
 
-  return { home: homeId, villages, score, rank, rankTitle: title(current), next };
+  return { home: homeId, mainLanguage, lands: settle(languages), score, rank, rankTitle: title(current), next };
 }
