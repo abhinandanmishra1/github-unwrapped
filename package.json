@@ -2,6 +2,7 @@
   "name": "github-unwrapped",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Your year on GitHub as a half-minute ninja film",
   "scripts": {
