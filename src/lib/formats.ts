@@ -40,7 +40,6 @@ export const FORMATS: Record<FormatId, Format> = {
 };
 
 export const FPS = 30;
-export const DURATION_IN_FRAMES = 900;
 
 export function isFormatId(x: string): x is FormatId {
   return Object.hasOwn(FORMATS, x);

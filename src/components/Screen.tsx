@@ -2,13 +2,15 @@
 
 import { Player, type PlayerRef } from '@remotion/player';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { DURATION_IN_FRAMES, FORMATS, FPS, type FormatId } from '../lib/formats';
+import { FORMATS, FPS, type FormatId } from '../lib/formats';
 import type { Music } from './useMusic';
 
 type ScreenProps<Props extends Record<string, unknown>> = {
   component: ComponentType<Props>;
   inputProps: Props;
   format: FormatId;
+  /** Its length, in frames. */
+  frames: number;
   /** Whether it plays with music, which needs a tap first. */
   waits: boolean;
   music: Music;
@@ -17,7 +19,7 @@ type ScreenProps<Props extends Record<string, unknown>> = {
 };
 
 /** The video itself, live in the browser from the same code that renders the MP4. */
-export function Screen<Props extends Record<string, unknown>>({ component, inputProps, format, waits, music, still }: ScreenProps<Props>) {
+export function Screen<Props extends Record<string, unknown>>({ component, inputProps, format, frames, waits, music, still }: ScreenProps<Props>) {
   const player = useRef<PlayerRef>(null);
   const [started, setStarted] = useState(false);
   const { width, height } = FORMATS[format];
@@ -39,7 +41,7 @@ export function Screen<Props extends Record<string, unknown>>({ component, input
         ref={player}
         component={component}
         inputProps={inputProps}
-        durationInFrames={DURATION_IN_FRAMES}
+        durationInFrames={frames}
         fps={FPS}
         compositionWidth={width}
         compositionHeight={height}

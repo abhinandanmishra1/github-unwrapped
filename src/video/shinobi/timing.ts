@@ -10,7 +10,7 @@ import { stampCues } from './ladder';
 /** Moments in the opening: the leap from the roof, then the slams that follow the scroll opening. */
 export const OPENING = { leap: 9, year: CUES.scrollOpen + 15, seal: CUES.scrollOpen + 30 };
 
-/** The runner jumps this many frames before the breath. */
+/** The runner jumps this many frames before the power gathers. */
 export const DASH_LEAP = 7;
 /** The technique's name and the best day, in frames after the release. */
 export const NAMED = { move: 9, best: 24 };
@@ -56,5 +56,5 @@ export function dashLanterns(streak: number): number[] {
 
 /** Absolute frame at which the runner has covered `share` of the way. */
 export function dashFrame(share: number): number {
-  return CUES.dashStart + (CUES.breath - CUES.dashStart) * share ** (1 / DASH_POWER);
+  return CUES.dashStart + (CUES.gather - CUES.dashStart) * share ** (1 / DASH_POWER);
 }

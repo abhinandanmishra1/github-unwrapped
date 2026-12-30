@@ -174,8 +174,8 @@ describe('renderVideo', () => {
     });
     await renderVideo({ ...base, muted: false });
 
-    // 30 seconds of 16-bit stereo at 44.1 kHz.
-    expect(size).toBe(44 + 30 * 44_100 * 4);
+    // 33 seconds of 16-bit stereo at 44.1 kHz.
+    expect(size).toBe(44 + 33 * 44_100 * 4);
     expect(await readdir(path.join(BUNDLE, 'public/music'))).toEqual([]);
   });
 

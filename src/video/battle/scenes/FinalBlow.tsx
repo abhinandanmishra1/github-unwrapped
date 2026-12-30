@@ -21,7 +21,6 @@ import type { BattleProps } from '../types';
 const { colors, fonts } = ink;
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const SIDES = ['a', 'b'] as const;
-const BREATH = FINALE.breath - FINALE.from;
 const RELEASE = FINALE.release - FINALE.from;
 const NAME = FINALE.name - FINALE.from;
 /** Frames the two powers push against each other: the closer the year, the longer. */
@@ -52,7 +51,7 @@ function Aura({ x, y, power, color, seed }: { x: number; y: number; power: numbe
   return <PaintCanvas width={w} height={h} paintKey={`aura:${color.glow}`} prepare={() => glowSprite(color.cloth, color.glow)} draw={draw} />;
 }
 
-/** Both gather their power, hold their breath, and let it all go at once. */
+/** Both gather their power, and let it all go at once. */
 export function FinalBlow({ a, b, fighters, format }: BattleProps) {
   const frame = useCurrentFrame();
   const { width: w, height: h } = useVideoConfig();
@@ -87,35 +86,32 @@ export function FinalBlow({ a, b, fighters, format }: BattleProps) {
   const label: CSSProperties = { fontFamily: fonts.body, fontWeight: 700, lineHeight: 1.28, whiteSpace: 'nowrap' };
 
   if (frame < RELEASE) {
-    const power = interpolate(frame, [0, BREATH], [0.1, 1], clamp);
-    const held = frame >= BREATH;
+    const power = interpolate(frame, [0, RELEASE], [0.1, 1], clamp);
     const stats = [
       { title: 'Best day', of: (side: Side) => people[side].derived.bestDay?.count ?? 0 },
       { title: 'Longest streak', of: (side: Side) => people[side].derived.longestStreak.length },
     ];
-    const shown = stats[frame < BREATH / 2 ? 0 : 1];
+    const shown = stats[frame < RELEASE / 2 ? 0 : 1];
     return (
       <AbsoluteFill style={{ backgroundColor: '#04050b', overflow: 'hidden' }}>
-        <AbsoluteFill style={{ transform: `translate(${Math.sin(frame * 2.9) * power * 5 * s}px, ${Math.cos(frame * 3.7) * power * 4 * s}px) scale(${1 + (frame / RELEASE) * 0.08})` }}>
-          <AbsoluteFill style={{ background: `linear-gradient(100deg, ${mix(FIGHTERS[fighters.a].colors.cloth, colors.sumi, 0.45)} 0%, ${colors.sumi} 49.700%, #fff6d8 49.800%, #fff6d8 50.200%, ${colors.sumi} 50.300%, ${mix(FIGHTERS[fighters.b].colors.cloth, colors.sumi, 0.45)} 100%)`, opacity: held ? 0.25 : 1 }} />
+        <AbsoluteFill style={{ transform: `translate(${Math.sin(frame * 2.9) * power * 5 * s}px, ${Math.cos(frame * 3.7) * power * 4 * s}px) scale(${1 + (frame / RELEASE) ** 2 * 0.14})` }}>
+          <AbsoluteFill style={{ background: `linear-gradient(100deg, ${mix(FIGHTERS[fighters.a].colors.cloth, colors.sumi, 0.45)} 0%, ${colors.sumi} 49.700%, #fff6d8 49.800%, #fff6d8 50.200%, ${colors.sumi} 50.300%, ${mix(FIGHTERS[fighters.b].colors.cloth, colors.sumi, 0.45)} 100%)` }} />
           {SIDES.map((side) => (
             <div key={side}>
-              <Aura x={spots[side]} y={ground - size * 0.5} power={held ? 0.4 : power} color={FIGHTERS[fighters[side]].colors} seed={`aura:${side}`} />
+              <Aura x={spots[side]} y={ground - size * 0.5} power={power} color={FIGHTERS[fighters[side]].colors} seed={`aura:${side}`} />
               <div style={{ position: 'absolute', left: spots[side] - size / 2, top: ground - size * 0.94, transform: `scaleX(${side === 'a' ? 1 : -1})` }}>
-                <Figure fighter={FIGHTERS[fighters[side]]} pose={POSES.focus} size={size} time={frame * (held ? 0.1 : 0.7)} />
+                <Figure fighter={FIGHTERS[fighters[side]]} pose={POSES.focus} size={size} time={frame * 0.7} />
               </div>
             </div>
           ))}
         </AbsoluteFill>
-        {!held && (
-          <div style={{ position: 'absolute', left: 0, right: 0, top: h * (story ? 0.2 : 0.13), textAlign: 'center', color: colors.cream, textShadow: inkShadow(s) }}>
-            <div style={{ ...label, fontSize: 42 * s }}>{shown.title}</div>
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 46 * s, fontFamily: fonts.display, fontSize: 150 * s, lineHeight: 1.1 }}>
-              <span style={{ width: 420 * s, textAlign: 'right', color: FIGHTERS[fighters.a].colors.glow }}>{formatCount(shown.of('a'))}</span>
-              <span style={{ width: 420 * s, textAlign: 'left', color: FIGHTERS[fighters.b].colors.glow }}>{formatCount(shown.of('b'))}</span>
-            </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: h * (story ? 0.2 : 0.13), textAlign: 'center', color: colors.cream, textShadow: inkShadow(s) }}>
+          <div style={{ ...label, fontSize: 42 * s }}>{shown.title}</div>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 46 * s, fontFamily: fonts.display, fontSize: 150 * s, lineHeight: 1.1 }}>
+            <span style={{ width: 420 * s, textAlign: 'right', color: FIGHTERS[fighters.a].colors.glow }}>{formatCount(shown.of('a'))}</span>
+            <span style={{ width: 420 * s, textAlign: 'left', color: FIGHTERS[fighters.b].colors.glow }}>{formatCount(shown.of('b'))}</span>
           </div>
-        )}
+        </div>
       </AbsoluteFill>
     );
   }

@@ -7,11 +7,11 @@ import { shinobiProfile } from '../lib/shinobi/profile';
 import { missionGrade, RANKS } from '../lib/shinobi/rank';
 import type { VillageId } from '../lib/shinobi/villages';
 import type { UnwrappedStats } from '../lib/stats/types';
-import { allBlows, BEAT as BATTLE_BEAT, FINALE, INTRO, RESULT, ROUNDS } from '../video/battle/timing';
+import { allBlows, BATTLE_FRAMES, BEAT as BATTLE_BEAT, FINALE, INTRO, RESULT, ROUNDS } from '../video/battle/timing';
 import { seeded } from '../video/random';
 import { CUES } from '../video/shinobi/cues';
 import { climbFrame, dashFrame, dashLanterns, DASH_LEAP, NAMED, OPENING, stampedMissions, villageWakes } from '../video/shinobi/timing';
-import { sceneStart } from '../video/timeline';
+import { sceneStart, YEAR_FRAMES } from '../video/timeline';
 
 export type ChordName = 'Em' | 'G' | 'D' | 'C';
 
@@ -39,10 +39,14 @@ export type Section = {
   drive: number;
   /** Ends with a roll into the next section. */
   fill?: boolean;
+  /** Nothing but a swell from its first beat to its last, into the biggest hit. */
+  build?: boolean;
 };
 
 export type MusicPlan = {
   seed: string;
+  /** The length of the video, in seconds. */
+  length: number;
   /** Semitones from E minor. */
   key: number;
   /** Which of the grooves and string riffs is played. */
@@ -52,8 +56,6 @@ export type MusicPlan = {
   bright: number;
   sections: Section[];
   sounds: Sound[];
-  /** The held breath: near silence between these times. */
-  breath: { from: number; until: number };
   /** The biggest hits: the band draws back for an instant before each. */
   hits: number[];
   /** When the last chord rings out. */
@@ -78,6 +80,7 @@ const TUNE = {
   themeB: [[A5, 1.5], [G5, 0.5], [A5, 1], [D6, 1]],
   high: [[C6, 2], [B5, 1], [A5, 1], [G5, 1.5], [FS5, 0.5], [E5, 1], [D5, 1]],
   rise: [[E5, 2], [G5, 1], [A5, 1]],
+  gather: [[G5, 0.5], [A5, 0.5], [B5, 1], [D6, 2]],
   chase: [[E5, 0.5], [D5, 0.5], [E5, 0.5], [G5, 0.5], [E5, 0.5], [G5, 0.5], [A5, 0.5], [G5, 0.5], [A5, 0.5], [B5, 0.5], [A5, 0.5], [B5, 0.5], [D6, 0.5]],
 } as const;
 
@@ -160,9 +163,14 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
     add(dashFrame(share), { kind: 'tap', level: 0.5 + 0.5 * near, pan: i % 2 === 0 ? -0.55 : 0.55 });
   });
   const beats = Math.min(2 + Math.floor(longestStreak.length / 6), 6);
-  [0.5, 2, 3.25, 4.25, 5, 5.6].slice(0, beats).forEach((beat, i) => add(CUES.dashStart + beat * BEAT, { kind: 'hand', level: 0.6 + 0.07 * i, lift: i, pan: i % 2 === 0 ? -0.35 : 0.35 }));
-  add(CUES.breath - DASH_LEAP, { kind: 'hand', level: 0.95, lift: 7 });
-  add(CUES.breath - DASH_LEAP, { kind: 'whoosh', level: 1, length: 0.45 });
+  [0.5, 2.5, 4.25, 5.75, 7, 7.75].slice(0, beats).forEach((beat, i) => add(CUES.dashStart + beat * BEAT, { kind: 'hand', level: 0.6 + 0.07 * i, lift: i, pan: i % 2 === 0 ? -0.35 : 0.35 }));
+  add(CUES.gather - DASH_LEAP, { kind: 'hand', level: 0.95, lift: 7 });
+  add(CUES.gather - DASH_LEAP, { kind: 'whoosh', level: 1, length: 0.45 });
+
+  // Power gathers: the hand drum climbs, closer and closer together, right up to the release.
+  add(CUES.gather, { kind: 'bell', level: 0.8, note: 83 });
+  [0, 1, 1.75, 2.375, 2.875, 3.25, 3.5, 3.75].forEach((beat, i) => add(CUES.gather + beat * BEAT, { kind: 'hand', level: 0.55 + 0.055 * i, lift: i, pan: i % 2 === 0 ? -0.35 : 0.35 }));
+  add(CUES.techniqueRelease - 12, { kind: 'whoosh', level: 0.9, length: 0.42 });
 
   // The release.
   const release = CUES.techniqueRelease;
@@ -196,6 +204,7 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
 
   return {
     seed,
+    length: seconds(YEAR_FRAMES),
     key: KEYS[profile.home],
     ...character(seed),
     sections: [
@@ -203,12 +212,12 @@ export function planMusic(stats: UnwrappedStats): MusicPlan {
       { from: 12, drive: 0.8, fill: true, tune: [...TUNE.answer, ...TUNE.high, ...TUNE.rise, [FS5, 1]], chords: [['Em', 4], ['D', 4], ['C', 4], ['D', 4], ['Em', 4], ['D', 1]] },
       { from: 33, drive: 0.95, fill: true, tune: [...TUNE.themeA, ...TUNE.themeB, [B5, 3]], chords: [['Em', 4], ['C', 4], ['D', 4], ['G', 3]] },
       { from: 48, drive: 0.88, fill: true, tune: [...TUNE.high, ...TUNE.themeB, [B5, 3]], chords: [['C', 4], ['D', 4], ['D', 4], ['G', 3]] },
-      { from: 63, drive: 1, tune: TUNE.chase, chords: [['C', 3], ['D', 3.5]] },
-      { from: 70.5, drive: 1, tune: [...TUNE.rise, [B5, 2], [A5, 1.5]], chords: [['Em', 4], ['D', 3.5]] },
-      { from: 78, drive: 0.72, tune: [[FS5, 1.2], [A5, 1.4], [B5, 1.4], [D6, 1.2]], chords: [['D', 5.2]] },
+      { from: 63, drive: 1, tune: [...TUNE.chase, [B5, 0.5], [A5, 0.5], [G5, 0.5], [A5, 1]], chords: [['C', 4], ['D', 5]] },
+      { from: 72, drive: 1, build: true, tune: TUNE.gather, chords: [['D', 4]] },
+      { from: 76, drive: 1, fill: true, tune: TUNE.themeA, chords: [['Em', 4], ['C', 4]] },
+      { from: 84, drive: 0.72, tune: [[FS5, 1.2], [A5, 1.4], [B5, 1.4], [D6, 1.2]], chords: [['D', 5.2]] },
     ],
     sounds,
-    breath: { from: seconds(CUES.breath), until: seconds(release) },
     hits: [open, release, stamp].map(seconds),
     home: seconds(stamp),
   };
@@ -258,12 +267,12 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
     }
   }
 
-  // Both charge, drum answering drum, and then nothing.
-  [0.25, 1, 1.75, 2.35, 2.9, 3.3].forEach((beat, i) => {
+  // Both gather their power, drum answering drum, faster and faster.
+  [0, 1, 1.75, 2.5, 3, 3.5, 3.875, 4.25, 4.5, 4.75].forEach((beat, i) => {
     const who = i % 2 === 0 ? 'a' : 'b';
-    add(FINALE.from + beat * BEAT, { kind: 'hand', level: 0.7 + 0.05 * i, lift: lift[who] + i, pan: side[who] });
+    add(FINALE.from + beat * BEAT, { kind: 'hand', level: 0.6 + 0.04 * i, lift: lift[who] + Math.floor(i / 2), pan: side[who] });
   });
-  add(FINALE.breath - 6, { kind: 'whoosh', level: 1, length: 0.4 });
+  add(FINALE.release - 12, { kind: 'whoosh', level: 1, length: 0.4 });
   add(FINALE.release, { kind: 'don', level: 1, size: 0.8 });
   add(FINALE.release, { kind: 'don', level: 0.9, size: 1.5, pan: 0.4 });
   add(FINALE.release, { kind: 'gong', level: 0.6, note: 40 });
@@ -288,6 +297,7 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
 
   return {
     seed,
+    length: seconds(BATTLE_FRAMES),
     key: KEYS[village[champion]],
     ...character(seed),
     sections: [
@@ -295,12 +305,11 @@ export function planBattleMusic({ duel, names, fighters }: { duel: Duel; names: 
       { from: ROUNDS.from / BEAT, drive: 0.88, tune: [...TUNE.themeA, ...TUNE.themeB, [B5, 4]], chords: [['Em', 4], ['C', 4], ['D', 4], ['G', 4]] },
       { from: 28, drive: 0.92, fill: true, tune: [...TUNE.high, ...TUNE.rise, [B5, 2], [A5, 1], [FS5, 1]], chords: [['C', 4], ['D', 4], ['Em', 4], ['D', 4]] },
       { from: 44, drive: 1, fill: true, tune: [...TUNE.themeA, ...TUNE.themeB, [B5, 2], [D6, 2]], chords: [['Em', 4], ['C', 4], ['D', 4], ['G', 4]] },
-      { from: 60, drive: 1, tune: TUNE.chase.slice(5), chords: [['D', 4]] },
+      { from: 60, drive: 1, build: true, tune: [[E5, 1], ...TUNE.gather], chords: [['D', 5]] },
       { from: 65, drive: 1, fill: true, tune: [...TUNE.rise, [B5, 2], [A5, 1], [G5, 1], [FS5, 2]], chords: [['Em', 4], ['C', 4], ['D', 2]] },
       { from: 75, drive: 0.75, tune: [[E5, 1], [G5, 1], [A5, 2], [B5, 2], [A5, 1], [FS5, 2]], chords: [['Em', 4], ['D', 5]] },
     ],
     sounds,
-    breath: { from: seconds(FINALE.breath), until: seconds(FINALE.release) },
     hits: [INTRO.versus, FINALE.release, home].map(seconds),
     home: seconds(home),
   };

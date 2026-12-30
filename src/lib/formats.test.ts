@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DURATION_IN_FRAMES, FORMATS, FPS, isFormatId } from '@/lib/formats';
+import { FORMATS, FPS, isFormatId } from '@/lib/formats';
 
 describe('formats', () => {
   it('has the exact size of each format', () => {
@@ -41,8 +41,7 @@ describe('formats', () => {
     expect(isFormatId('toString')).toBe(false);
   });
 
-  it('is a 30 second video at 30 fps', () => {
+  it('plays at 30 frames a second', () => {
     expect(FPS).toBe(30);
-    expect(DURATION_IN_FRAMES / FPS).toBe(30);
   });
 });

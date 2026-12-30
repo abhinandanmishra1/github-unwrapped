@@ -6,6 +6,7 @@ import { clipLine } from '../../clipLine';
 import { fitText, type Rect } from '../../layout';
 import { rise } from '../../motion';
 import { seeded } from '../../random';
+import { spill } from '../../spill';
 import { countLabel, repoLabel } from '../../text';
 import { paintLayer, paperGrain, tint, type Ctx } from '../ink';
 import { lineSize, slam } from '../lettering';
@@ -50,8 +51,9 @@ function paintSlip(ctx: Ctx, w: number, h: number, vertical: boolean) {
 
 /** A throwing knife pinning the slip, point down and to the right. */
 function Kunai({ size }: { size: number }) {
+  const box = spill(size, [0, 0, 100], 0.4);
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" style={{ display: 'block', overflow: 'visible', filter: `drop-shadow(${size * 0.05}px ${size * 0.08}px ${size * 0.03}px #0008)` }}>
+    <svg {...box} style={{ ...box.style, filter: `drop-shadow(${size * 0.05}px ${size * 0.08}px ${size * 0.03}px #0008)` }}>
       <g transform="rotate(-45 50 50)">
         <circle cx={50} cy={-4} r={8} fill="none" stroke="#1a2030" strokeWidth={5} />
         <rect x={46} y={4} width={8} height={34} fill="#1a2030" />

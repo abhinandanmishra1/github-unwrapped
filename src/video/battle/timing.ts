@@ -6,8 +6,12 @@ export const BEAT = 10;
 
 export const INTRO = { landA: 2 * BEAT, landB: 4 * BEAT, versus: 6 * BEAT };
 export const ROUNDS = { from: 12 * BEAT, length: 4 * BEAT };
-export const FINALE = { from: 60 * BEAT, breath: 64 * BEAT, release: 65 * BEAT, name: 66 * BEAT };
+/** Both gather their power from the first frame to the release, louder and brighter all the way. */
+export const FINALE = { from: 60 * BEAT, release: 65 * BEAT, name: 66 * BEAT };
 export const RESULT = { from: 75 * BEAT, winner: 77 * BEAT, rows: 79 * BEAT, rowGap: BEAT };
+
+/** The whole battle: 30 seconds. */
+export const BATTLE_FRAMES = 90 * BEAT;
 
 export type Blow = { /** Frames from the start of the round. */ at: number; kind: 'clash' | 'hit' | 'ultimate' };
 

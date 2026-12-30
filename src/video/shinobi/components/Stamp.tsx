@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { spill } from '../../spill';
 import { ink } from '../theme';
 import { roughEdge } from './Crest';
 
@@ -18,7 +19,7 @@ type StampProps = {
 export function Stamp({ mark, size, color, mark2 = ink.colors.washi, square = false, brush = false, seed }: StampProps) {
   const edge = useMemo(() => roughEdge(seed, square), [seed, square]);
   return (
-    <svg width={size} height={size} viewBox="-50 -50 100 100" style={{ display: 'block', overflow: 'visible', flexShrink: 0 }}>
+    <svg {...spill(size, [-50, -50, 100], 0.2)}>
       <path d={edge} fill={color} />
       <path d={edge} fill="none" stroke={mark2} strokeWidth={2.4} transform="scale(0.87)" />
       <text

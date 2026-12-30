@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duel } from '../lib/battle/duel';
-import { DURATION_IN_FRAMES, FPS } from '../lib/formats';
+import { FPS } from '../lib/formats';
 import { sampleStats } from '../lib/sample';
 import { buildYearDays, deriveStats } from '../lib/stats/derive';
 import { allBlows, FINALE } from '../video/battle/timing';
@@ -24,7 +24,7 @@ describe.each([
   it('stays inside the video', () => {
     for (const { at: time, level, pan = 0 } of plan.sounds) {
       expect(time).toBeGreaterThanOrEqual(0);
-      expect(time).toBeLessThan(DURATION_IN_FRAMES / FPS);
+      expect(time).toBeLessThan(plan.length);
       expect(level).toBeGreaterThan(0);
       expect(Math.abs(pan)).toBeLessThanOrEqual(1);
     }
@@ -32,8 +32,7 @@ describe.each([
 
   it('fills every section with chords and tune up to the next', () => {
     plan.sections.forEach((section, i) => {
-      const next = plan.sections[i + 1]?.from ?? plan.home * 3;
-      const until = section.from / 3 < plan.breath.from && next / 3 > plan.breath.from ? plan.breath.from * 3 : next;
+      const until = plan.sections[i + 1]?.from ?? plan.home * 3;
       for (const part of [section.chords, section.tune]) {
         const beats = part.reduce((sum, [, length]) => sum + length, 0);
         expect(beats, `section ${i}`).toBeGreaterThan(until - section.from - 0.35);
