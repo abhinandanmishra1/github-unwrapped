@@ -259,7 +259,7 @@
     - Uses `navigator.share({files:[mp4]})` when `navigator.canShare` allows it.
     - Otherwise it shows LinkedIn (downloads the portrait MP4, then opens `linkedInShareUrl`), X and WhatsApp links and Copy caption.
     - A stats summary panel sits beside the player.
-  - `generateMetadata` gives the title "<name>'s 2026 in code" and an OG description.
+  - `generateMetadata` gives the title "<name>'s 2026 in code" and an OG description; `src/app/u/[username]/opengraph-image.tsx` (next/og `ImageResponse`, 1200x630) draws the name, the total and a starfield for link previews.
 
 - [ ] **Step 1: Failing tests**:
   - `buildCaption` with sample stats includes the total and top language.
